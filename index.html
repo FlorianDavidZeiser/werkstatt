@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Florian David Zeiser · Werkstatt</title>
+<meta name="description" content="KI, Storytelling und Strategic Foresight: ein Rundgang durch drei Räume, mit allen Stücken von 2022 bis heute.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Florian David Zeiser · Werkstatt">
+<meta property="og:description" content="KI, Storytelling und Strategic Foresight: ein Rundgang durch drei Räume, mit allen Stücken von 2022 bis heute.">
+<!-- Sobald die Domain steht, hier die volle Adresse eintragen, dann zeigt LinkedIn ein Vorschaubild:
+-->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313705C'/%3E%3C/svg%3E">
+<link href="lib/fonts/fonts.css" rel="stylesheet">
+<style>
+:root{ --bg:#F1EEE7; --ink:#1D1A15; --ink-soft:#6B655B; --accent:#13705C;
+  --font-display:"IBM Plex Sans",system-ui,sans-serif; }
+*{box-sizing:border-box;}
+html{-webkit-text-size-adjust:100%;}
+body{margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--ink);
+  font-family:var(--font-display); font-size:clamp(1.1rem,2.2vw,1.3rem); line-height:1.55; -webkit-font-smoothing:antialiased;}
+a{color:var(--accent); text-decoration:none;}
+a:hover{text-decoration:underline; text-underline-offset:5px;}
+a:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
+main{flex:1; width:100%; max-width:980px; margin:0 auto; padding:16vh 28px 48px;}
+h1{font-weight:700; line-height:1.08; letter-spacing:-0.022em; font-size:clamp(2.5rem,7vw,4.4rem); max-width:15ch; margin:0 0 28px;}
+p{margin:0 0 14px; max-width:46ch;}
+button.link{font:inherit; color:var(--accent); background:none; border:0; padding:0; cursor:pointer;}
+button.link:hover{text-decoration:underline; text-underline-offset:5px;}
+.klein{display:none;}
+@media (max-width:1023px), (hover:none) and (pointer:coarse){
+  .gross-block{display:none;}
+  .klein{display:block;}
+  main{padding-top:10vh;}
+}
+footer{width:100%; max-width:980px; margin:0 auto; padding:0 28px 36px; color:var(--ink-soft); font-size:.9rem;}
+footer a{color:var(--ink-soft);}
+</style>
+</head>
+<body>
+
+<main>
+  <h1>Willkommen in meiner Werkstatt.</h1>
+  <p>Hier experimentiere ich an der Schnittstelle von generativer KI, Strategic Foresight und Storytelling.</p>
+  <p>Besonders fasziniert es mich dabei, Themen erlebbar und Wandel erfahrbar zu machen.</p>
+
+  <p class="gross-block"><a href="rundgang.html">Zum Rundgang, mit Tastatur und Maus →</a></p>
+
+  <div class="klein">
+    <p>Der Rundgang läuft am Laptop oder PC. Schick dir den Link und öffne ihn dort.</p>
+    <p><a id="mailLink" href="mailto:?subject=Aus%20der%20Werkstatt%3A%20Rundgang">Link per E-Mail an mich selbst →</a></p>
+    <p><button class="link" id="kopieren" type="button">Link kopieren</button></p>
+  </div>
+</main>
+
+<script>
+(function(){
+  var u = new URL('./', location.href).href;
+  var m = document.getElementById('mailLink');
+  if (m) m.href = 'mailto:?subject=' + encodeURIComponent('Aus der Werkstatt: Rundgang') +
+    '&body=' + encodeURIComponent('Am Laptop oder PC öffnen:\n' + u);
+  var k = document.getElementById('kopieren');
+  if (k) {
+    if (!navigator.clipboard) { k.style.display = 'none'; }
+    else k.addEventListener('click', function(){
+      navigator.clipboard.writeText(u).then(function(){ k.textContent = 'Link kopiert'; });
+    });
+  }
+})();
+</script>
+
+<footer>© 2026 Florian David Zeiser · Online seit Dezember 2026 · <a href="impressum.html">Impressum &amp; Datenschutz</a></footer>
+
+</body>
+</html>
