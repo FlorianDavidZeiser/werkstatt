@@ -1518,6 +1518,13 @@ const ZIEL_A = new THREE.Vector3(0, 0, HALL.zStart - 13);
 const ZIEL_B = new THREE.Vector3(0, EYE, HALL.zStart - 40);
 const flugZiel = new THREE.Vector3();
 let flugFertig = false;
+const VORSCHAU_NEU = true;
+const _wahl = new URLSearchParams(location.search);
+const AUFBAU_TEMPO = _wahl.get('tempo') ? Math.max(0.5, Math.min(3, parseFloat(_wahl.get('tempo')) || 1)) : (VORSCHAU_NEU ? 1.32 : 1);
+const MITGEHEN = _wahl.get('mitgehen') ? _wahl.get('mitgehen') !== '0' : VORSCHAU_NEU;
+const maus = { x: 0, y: 0 }, mausGlatt = { x: 0, y: 0 }, achseOben = new THREE.Vector3(0, 1, 0);
+let zuletztEcht = performance.now();
+addEventListener('pointermove', e => { maus.x = e.clientX / innerWidth * 2 - 1; maus.y = e.clientY / innerHeight * 2 - 1; });
 function applyFlug(kAuf) {
   if (flugFertig) return;
   // Vor dem Aufbau steht man auf Augenhöhe im weißen Raum. Der Wechsel nach
@@ -3888,10 +3895,24 @@ function tick() {
     if (fpsBuf.length > 90) fpsBuf.shift();
   }
   const t = clock.elapsedTime;
+  const jetztEcht = performance.now();
+  const dtEcht = (jetztEcht - zuletztEcht) / 1000;
+  zuletztEcht = jetztEcht;
 
   if (started && introT < T.unlock + 1.2) {
-    introT += dt;
+    introT += dt * (unlocked ? 1 : AUFBAU_TEMPO);
     applyIntro();
+    if (MITGEHEN && !unlocked) {
+      // Die Kamera folgt der Maus um wenige Grad. Zum Ende des Aufbaus läuft das aus,
+      // damit der Blick beim Losgehen wieder gerade steht.
+      const echt = Math.min(0.05, dtEcht);
+      mausGlatt.x += (maus.x - mausGlatt.x) * Math.min(1, echt * 3.2);
+      mausGlatt.y += (maus.y - mausGlatt.y) * Math.min(1, echt * 3.2);
+      const staerke = 1 - THREE.MathUtils.smoothstep(introT, T.unlock - 1.8, T.unlock - 0.3);
+      if (flugFertig) camera.rotation.set(0, 0, 0);
+      camera.rotateOnWorldAxis(achseOben, -mausGlatt.x * 0.11 * staerke);
+      camera.rotateX(-mausGlatt.y * 0.06 * staerke);
+    }
     if (!unlocked && introT >= T.unlock) finishIntro();
     if (!sealed && introT >= T.unlock + 0.6) sealMaterials();
   }
