@@ -174,7 +174,7 @@
 <div id="vig"></div>
 <div id="fader"></div>
 <div id="hint">Pfeiltasten gehen und drehen &nbsp;&middot;&nbsp; Maus umschauen &nbsp;&middot;&nbsp; Klick oder Enter öffnet ein Stück</div>
-<div id="resume"><span>Klicken zum Fortsetzen</span><a href="index.html">Zur Startseite</a></div>
+<div id="resume"><span>Klicken zum Fortsetzen</span><a href="index.html">Zur Startseite</a><a href="impressum.html">Impressum &amp; Datenschutz</a></div>
 <div id="aim"></div>
 <div id="action"></div>
 
@@ -191,15 +191,18 @@
       document.getElementById('gate').style.display = 'flex';
       document.getElementById('start').style.display = 'none';
       document.getElementById('fader').style.display = 'none';
-      if (new URLSearchParams(location.search).get('start') === 'text') {
+      if (new URLSearchParams(location.search).get('start') !== 'alt') {
         var g = document.getElementById('gate'), alt = g.querySelector('h2'), absatz = g.querySelector('p');
         if (alt) alt.textContent = 'Willkommen in meiner Werkstatt.';
         ['Hier beschäftige ich mich an der Schnittstelle von künstlicher Intelligenz, Strategic Foresight und Storytelling.',
-         'Und da es mir oft darum geht, die Dinge erfahrbar zu machen, erfahren Sie es hier.',
+         'Und da es mir oft darum geht, die Dinge erfahrbar zu machen, erfährst du es hier.',
          'Bisher für Laptop und PC gebaut.'].forEach(function (t) {
           var p = document.createElement('p'); p.textContent = t; p.style.maxWidth = '34ch'; p.style.margin = '14px auto 0';
           g.insertBefore(p, absatz);
         });
+        var fuss = document.createElement('p'); fuss.style.cssText = 'margin-top:34px;font-size:.85rem;color:#6B655B';
+        fuss.innerHTML = '© 2026 Florian David Zeiser · Online seit Dezember 2026 · <a href="impressum.html" style="color:inherit">Impressum &amp; Datenschutz</a>';
+        g.appendChild(fuss);
         if (absatz && absatz.firstChild && absatz.firstChild.nodeType === 3) { absatz.removeChild(absatz.firstChild); var br = absatz.querySelector('br'); if (br) absatz.removeChild(br); absatz.style.marginTop = '22px'; }
       }
     });
@@ -3583,7 +3586,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
 // Neuer Einstieg (nur mit ?start=text): kein Startschirm. Erst drei Sätze auf der leeren Seite,
 // dann baut sich der Raum von selbst auf, am Ende genügt ein Klick.
-const TEXTSTART = new URLSearchParams(location.search).get('start') === 'text' && !window.__useGate;
+const TEXTSTART = new URLSearchParams(location.search).get('start') !== 'alt' && !window.__useGate;
 let losZeigen = () => {};
 if (TEXTSTART) {
   document.getElementById('start').style.display = 'none';
@@ -3593,7 +3596,7 @@ if (TEXTSTART) {
   const saetze = [
     ['Willkommen in meiner Werkstatt.', 'font-weight:700;font-size:clamp(2.5rem,7vw,4.4rem);line-height:1.08;letter-spacing:-0.022em;max-width:15ch;margin:0 0 28px;', 300],
     ['Hier beschäftige ich mich an der Schnittstelle von künstlicher Intelligenz, Strategic Foresight und Storytelling.', 'font-size:clamp(1.1rem,2.2vw,1.3rem);line-height:1.55;max-width:46ch;margin:0 0 14px;', 1700],
-    ['Und da es mir oft darum geht, die Dinge erfahrbar zu machen, erfahren Sie es hier.', 'font-size:clamp(1.1rem,2.2vw,1.3rem);line-height:1.55;max-width:46ch;margin:0 0 14px;', 4300]
+    ['Und da es mir oft darum geht, die Dinge erfahrbar zu machen, erfährst du es hier.', 'font-size:clamp(1.1rem,2.2vw,1.3rem);line-height:1.55;max-width:46ch;margin:0 0 14px;', 4300]
   ];
   for (const [text, stil, ab] of saetze) {
     const p = document.createElement('p');
@@ -3602,8 +3605,16 @@ if (TEXTSTART) {
     auftakt.appendChild(p);
     setTimeout(() => { p.style.opacity = 1; }, ab);
   }
+  const fuss = document.createElement('p');
+  fuss.style.cssText = 'position:absolute;left:max(28px, calc((100vw - 980px) / 2 + 28px));bottom:32px;margin:0;font-size:.85rem;color:#6B655B;pointer-events:auto;';
+  fuss.innerHTML = '© 2026 Florian David Zeiser · Online seit Dezember 2026 · <a href="impressum.html" style="color:inherit">Impressum &amp; Datenschutz</a>';
+  auftakt.appendChild(fuss);
   document.body.appendChild(auftakt);
-  const beginn = performance.now();
+  let beginn = performance.now();
+  // Wer nicht warten will: Klick, Leertaste oder Enter startet den Aufbau sofort
+  const gleich = e => { if (started || (e.target && e.target.tagName === 'A')) return; beginn = -1e9; };
+  addEventListener('pointerdown', gleich);
+  addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') gleich(e); });
   const warte = setInterval(() => {
     if (started) { clearInterval(warte); auftakt.style.display = 'none'; return; }
     if (!texturesReady || performance.now() - beginn < 8200) return;
