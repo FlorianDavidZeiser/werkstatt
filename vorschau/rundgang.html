@@ -720,8 +720,9 @@ camera.rotation.order = 'YXZ';
 const controls = new PointerLockControls(camera, document.body);
 
 // ------------------------------------------------------------------- Lichter
+const WEICH = new URLSearchParams(location.search).get('licht') === 'weich';
 // Helles, warmes Raumlicht; die Werkstattlampen setzen Akzente.
-const HEMI_MAX = 2.4;
+const HEMI_MAX = WEICH ? 2.75 : 2.4;
 const hemi = new THREE.HemisphereLight(0xfff4e4, 0xb9a88e, 0);
 scene.add(hemi);
 
@@ -735,8 +736,10 @@ function addPoint(color, intensity, dist, x, y, z) {
   scene.add(l);
   return l;
 }
-LAMPEN_Z.forEach((z, i) => { if (i % 2 === 0) addPoint(PAL.warmLicht, 9, 20, 0, 3.0, z); });
-addPoint(0xffe2b8, 9 * 1.2, 24, 0, 3.0, HALL.zEnd + 4.2); // Finale
+if (!WEICH) {
+  LAMPEN_Z.forEach((z, i) => { if (i % 2 === 0) addPoint(PAL.warmLicht, 9, 20, 0, 3.0, z); });
+  addPoint(0xffe2b8, 9 * 1.2, 24, 0, 3.0, HALL.zEnd + 4.2); // Finale
+}
 
 // -------------------------------------------------- Canvas-Texturen (Beschriftung)
 const warmTex = [];
@@ -1033,18 +1036,76 @@ function holzTextur({ planken = 8, seed = 7, basis = [186, 146, 100], stoesse = 
 const texBoden = holzTextur({ planken: 10, seed: 11, basis: [74, 54, 40], streuung: 6, fuge: 0.3, mas: 0.5 });
 const texWand = canvasTexture((ctx, w, h) => {
   const g = ctx.createLinearGradient(0, 0, 0, h);
+  if (WEICH) {
+    // Licht kommt von oben aus der Voute und läuft nach unten aus
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.3, '#e2e2e2');
+    g.addColorStop(0.62, '#c6c6c6');
+    g.addColorStop(0.9, '#8e8e8e');
+    g.addColorStop(1, '#6a6a6a');
+  } else {
   g.addColorStop(0, '#6e6e6e');
   g.addColorStop(0.16, '#b4b4b4');
   g.addColorStop(0.4, '#ffffff');
   g.addColorStop(0.75, '#f4f4f4');
   g.addColorStop(0.94, '#b0b0b0');
   g.addColorStop(1, '#808080');
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 }, 8, 512);
 
 const matDark = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 const matWand = new THREE.MeshStandardMaterial({ color: PAL.wand, map: texWand, roughness: 0.95, metalness: 0 });
+// Rauputz: eine kachelbare Wolkentextur, über die Lage im Raum abgetastet. Sie macht die Wand
+// leicht fleckig und trägt das warme Licht, das oben aus der Voute kommt.
+const putzUni = { uPutz: { value: null }, uLicht: { value: 0 } };
+if (WEICH) {
+  let saat = 4711;
+  const zufall = () => { saat = (saat * 1664525 + 1013904223) >>> 0; return saat / 4294967296; };
+  const texPutz = canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = 'rgb(128,128,128)';
+    ctx.fillRect(0, 0, w, h);
+    const fleck = (x, y, r, hell, a) => {
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+        const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        g.addColorStop(0, 'rgba(' + hell + ',' + hell + ',' + hell + ',' + a + ')');
+        g.addColorStop(1, 'rgba(' + hell + ',' + hell + ',' + hell + ',0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    };
+    for (let i = 0; i < 70; i++) fleck(zufall() * w, zufall() * h, 60 + zufall() * 120, zufall() < 0.5 ? 40 : 230, 0.16);
+    for (let i = 0; i < 420; i++) fleck(zufall() * w, zufall() * h, 8 + zufall() * 26, zufall() < 0.5 ? 20 : 250, 0.12);
+    // Kellenzüge: kurze, flache Bögen
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 260; i++) {
+      const x = zufall() * w, y = zufall() * h, r = 30 + zufall() * 90, a0 = zufall() * 6.28, hell = zufall() < 0.5 ? 0 : 255;
+      ctx.strokeStyle = 'rgba(' + hell + ',' + hell + ',' + hell + ',0.07)';
+      ctx.lineWidth = 2 + zufall() * 5;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, r, a0, a0 + 0.5 + zufall() * 0.6); ctx.stroke(); }
+    }
+    // feines Korn
+    const d = ctx.getImageData(0, 0, w, h);
+    for (let i = 0; i < d.data.length; i += 4) { const k = (zufall() - 0.5) * 34; d.data[i] += k; d.data[i + 1] += k; d.data[i + 2] += k; }
+    ctx.putImageData(d, 0, 0);
+  }, 512, 512);
+  texPutz.wrapS = texPutz.wrapT = THREE.RepeatWrapping;
+  texPutz.colorSpace = THREE.NoColorSpace;
+  putzUni.uPutz.value = texPutz;
+  matWand.onBeforeCompile = sh => {
+    sh.uniforms.uPutz = putzUni.uPutz;
+    sh.uniforms.uLicht = putzUni.uLicht;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPutzW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvPutzW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPutzW;\nuniform sampler2D uPutz;\nuniform float uLicht;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nvec2 putzUv = vec2(vPutzW.x + vPutzW.z, vPutzW.y);\nfloat putz = texture2D(uPutz, putzUv * 0.42).r * 0.62 + texture2D(uPutz, putzUv * 0.11 + 0.37).r * 0.38;\ndiffuseColor.rgb *= 0.66 + 0.68 * putz;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat voute = smoothstep(' + (HALL.height - 2.3).toFixed(2) + ', ' + (HALL.height - 0.05).toFixed(2) + ', vPutzW.y);\ntotalEmissiveRadiance += vec3(1.0, 0.70, 0.40) * voute * voute * 0.15 * (0.45 + 1.1 * putz) * uLicht;');
+  };
+  matWand.customProgramCacheKey = () => 'putz';
+}
 const matLaibung = new THREE.MeshStandardMaterial({ color: 0x14302a, roughness: 0.95, metalness: 0 });
 const matSockel = new THREE.MeshStandardMaterial({ color: 0x0e1a17, roughness: 0.7, metalness: 0 });
 const matMessing = new THREE.MeshBasicMaterial({ color: 0xb49a62, toneMapped: false, transparent: true, opacity: 0 });
@@ -3371,7 +3432,7 @@ function applyIntro() {
   const kStrips = easeInOut(stageK('strips'));
   stripMeshes.forEach((s2, i) => {
     const k = stagger(kStrips, i, stripMeshes.length, 0.2);
-    s2.visible = k > 0;
+    s2.visible = k > 0 && !WEICH;
     s2.material.color.copy(s2.material.userData.glow).multiplyScalar(k);
   });
 
@@ -3746,6 +3807,7 @@ function tick() {
     }
   }
 
+  putzUni.uLicht.value = hemi.intensity / HEMI_MAX;
   if (!kinoStill) composer.render();
 }
 tick();
