@@ -2018,6 +2018,128 @@ addEventListener('pageshow', () => {
 const videoSchirme = [];
 let kino = 0;
 const kinoPos = new THREE.Vector3();
+
+// ------------------------------------------------------------ Film als echtes Video
+// Ein Film als Fläche im 3D-Raum ruckelt auf schwacher Grafik. Deshalb läuft er als
+// echtes Video des Browsers genau über dem Schirm: Die Kamera stellt sich gerade davor,
+// das Video liegt deckungsgleich auf dem Schirm, und der Raum dahinter steht still.
+let kinoFilm = null;      // { vs, phase, t, vonP, vonQ, zielP, zielQ, seit }
+let kinoStill = false;    // true: Der Raum wird gerade nicht neu gezeichnet
+let kinoZuletzt = 0;      // Zeitpunkt des letzten Endes, damit derselbe Klick nicht gleich wieder startet
+const kinoHinweis = document.createElement('div');
+kinoHinweis.id = 'kinohinweis';
+kinoHinweis.textContent = 'KLICK ODER LEERTASTE BEENDET DEN FILM';
+kinoHinweis.style.cssText = 'position:fixed;left:0;right:0;bottom:18px;z-index:31;text-align:center;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#8FA89A;opacity:0;transition:opacity .6s ease;pointer-events:none;';
+document.body.appendChild(kinoHinweis);
+// Das Video sitzt in einem eigenen Rahmen, der alles außerhalb des Schirms abschneidet
+const kinoRahmen = document.createElement('div');
+kinoRahmen.id = 'kinorahmen';
+// opacity knapp unter 1: Sonst lässt der Browser unter einem deckenden Video ein Stück des Raums weg
+kinoRahmen.style.cssText = 'position:fixed;z-index:30;overflow:hidden;background:#000;pointer-events:none;display:none;opacity:0.999;';
+document.body.appendChild(kinoRahmen);
+function kinoRechteck(vs) {
+  // Die vier Ecken des Schirms auf den Bildschirm rechnen
+  const e = new THREE.Vector3();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  camera.updateMatrixWorld(true);
+  for (const sx of [-0.5, 0.5]) for (const sy of [-0.5, 0.5]) {
+    e.set(sx * vs.breite, sy * vs.hoehe, 0);
+    vs.img.localToWorld(e).project(camera);
+    const px = (e.x + 1) / 2 * window.innerWidth, py = (1 - e.y) / 2 * window.innerHeight;
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+  }
+  return { x: Math.floor(x0) - 1, y: Math.floor(y0) - 1, b: Math.ceil(x1 - x0) + 2, h: Math.ceil(y1 - y0) + 2 };
+}
+function kinoLegen(vs) {
+  const r = kinoRechteck(vs), v = vs.el;
+  kinoRahmen.style.left = r.x + 'px'; kinoRahmen.style.top = r.y + 'px'; kinoRahmen.style.width = r.b + 'px'; kinoRahmen.style.height = r.h + 'px';
+  kinoRahmen.style.display = 'block';
+  v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;background:#000;object-fit:fill;pointer-events:none;';
+}
+function kinoStart(vs) {
+  if (kinoFilm || !vs.el || performance.now() - kinoZuletzt < 450) return;
+  videoSchirme.forEach(o => { if (o !== vs && o.playing) { o.el.pause(); o.playing = false; } });
+  const mitte = new THREE.Vector3(), normal = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
+  vs.img.getWorldPosition(mitte);
+  vs.img.getWorldQuaternion(q);
+  normal.applyQuaternion(q); normal.y = 0; normal.normalize();
+  // Abstand so, dass der Schirm gut zwei Drittel der Breite füllt und in der Höhe ganz zu sehen ist
+  const t2 = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const hoch = Math.abs(mitte.y - camera.position.y) + vs.hoehe / 2;
+  const d = Math.max(1.3, vs.breite / (0.68 * 2 * t2 * camera.aspect), hoch / (0.9 * t2));
+  const zielP = mitte.clone().addScaledVector(normal, d); zielP.y = camera.position.y;
+  // Gerade auf die Wand schauen, ohne Neigung: nur dann ist der Schirm im Bild ein genaues Rechteck
+  const blick = zielP.clone().addScaledVector(normal, -1);
+  const zielQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(zielP, blick, new THREE.Vector3(0, 1, 0)));
+  kinoFilm = { vs, phase: 'fahrt', t: 0, vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP, zielQ, seit: performance.now() };
+  kinoStill = false;
+  vs.playing = true;
+  // Noch im Klick stumm anspielen: Das erlaubt den späteren Start mit Ton und wärmt das Abspielen vor
+  const v = vs.el;
+  v.muted = true;
+  const anlauf = v.play();
+  if (anlauf && anlauf.then) anlauf.then(() => {
+    if (kinoFilm && kinoFilm.vs === vs && kinoFilm.phase === 'fahrt') { v.pause(); v.currentTime = 0; }
+    if (!kinoFilm || kinoFilm.vs !== vs) { v.pause(); }
+    v.muted = false;
+  }).catch(() => { v.muted = false; });
+  vel.set(0, 0, 0);
+  controls.pointerSpeed = 0;
+  actionEl.style.opacity = 0; aimEl.style.opacity = 0; lastHud = '';
+}
+function kinoEnde() {
+  if (!kinoFilm) return;
+  const vs = kinoFilm.vs, v = vs.el;
+  try { v.pause(); } catch (e) { /* schon gestoppt */ }
+  if (v.parentNode) v.parentNode.removeChild(v);
+  v.style.cssText = '';
+  kinoRahmen.style.display = 'none';
+  vs.playing = false;
+  kinoFilm = null;
+  kinoStill = false;
+  kinoZuletzt = performance.now();
+  controls.pointerSpeed = 1;
+  aimEl.style.opacity = '';
+  kinoHinweis.style.opacity = 0;
+}
+addEventListener('keydown', e => {
+  if (!kinoFilm || performance.now() - kinoFilm.seit < 500) return;
+  if (['Space', 'Enter', 'Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { e.preventDefault(); kinoEnde(); }
+}, true);
+addEventListener('pointerdown', e => {
+  if (!kinoFilm || performance.now() - kinoFilm.seit < 500) return;
+  e.stopImmediatePropagation(); e.preventDefault(); kinoEnde();
+}, true);
+addEventListener('resize', () => { if (kinoFilm && kinoFilm.phase === 'film') { kinoStill = false; kinoLegen(kinoFilm.vs); } });
+controls.addEventListener('unlock', () => kinoEnde());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') kinoEnde(); });
+sonderTicks.push(() => {
+  const k = kinoFilm;
+  if (!k) return;
+  const jetzt = performance.now();
+  if (k.phase === 'fahrt') {
+    k.t = Math.min(1, (jetzt - k.seit) / 700);
+    const e = easeInOut(k.t);
+    camera.position.lerpVectors(k.vonP, k.zielP, e);
+    camera.quaternion.copy(k.vonQ).slerp(k.zielQ, e);
+    if (k.t >= 1) {
+      k.phase = 'film'; k.filmSeit = jetzt;
+      const v = k.vs.el;
+      if (k.vs.poster) v.poster = k.vs.poster;
+      v.muted = false;
+      v.volume = 1;
+      kinoLegen(k.vs);
+      kinoRahmen.appendChild(v);
+      v.play().catch(() => kinoEnde());
+      kinoHinweis.style.opacity = 1;
+    }
+  } else {
+    camera.position.copy(k.zielP); camera.quaternion.copy(k.zielQ);
+    // Erst wenn das Licht im Raum gedimmt ist, bleibt das Bild des Raums stehen
+    if (!kinoStill && jetzt - k.filmSeit > 1500) kinoStill = true;
+    if (jetzt - k.filmSeit > 5000) kinoHinweis.style.opacity = 0;
+  }
+});
 function posterMitHinweis(tex) {
   const im = tex && tex.image;
   if (!im) return tex;
@@ -2052,6 +2174,7 @@ sonderTicks.push(dt => {
     laeuft = true;
     vs.img.getWorldPosition(kinoPos);
     const d = kinoPos.distanceTo(camera.position);
+    if (kinoFilm && kinoFilm.vs === vs) continue;
     vs.el.volume = THREE.MathUtils.clamp(1 - (d - 6) / 12, 0, 1);
     if (d > 20) { vs.el.pause(); vs.playing = false; }
   }
@@ -2065,7 +2188,7 @@ sonderTicks.push(dt => {
   hemi.intensity = HEMI_MAX * f;
   innenLights.forEach(l => { l.intensity = l.userData.base * f; });
 });
-sonder.kino = { schirme: () => videoSchirme.map(v => ({ label: v.label, mode: v.mode, playing: v.playing, zeit: v.el ? v.el.currentTime : -1, laut: v.el ? v.el.volume : -1 })), stand: () => kino, stopp: () => kinoStopp() };
+sonder.kino = { schirme: () => videoSchirme.map(v => ({ label: v.label, mode: v.mode, playing: v.playing, zeit: v.el ? v.el.currentTime : -1, laut: v.el ? v.el.volume : -1 })), stand: () => kino, stopp: () => { kinoEnde(); kinoStopp(); }, film: () => kinoFilm ? { phase: kinoFilm.phase, still: kinoStill, rechteck: kinoRechteck(kinoFilm.vs), imDokument: !!kinoFilm.vs.el.parentNode, zeit: kinoFilm.vs.el.currentTime } : null, start: i => kinoStart(videoSchirme[i]) };
 
 // ------------------------------------------------------- Raum verlassen
 // Im letzten Raum hängt ein Bildschirm mit dem Grundriss. Hinter einem
@@ -2907,7 +3030,7 @@ function addScreen(st, medium, w, x, y) {
   const h = w * 9 / 16;
   const phTex = screenTexture(medium.label, 'Video folgt in Kürze', '');
   const { img, imgMat } = addPanel(st, w, h, phTex, x, y, { dunkel: true, haloOp: 0.24 });
-  const vs = { mode: 'pending', el: null, tex: null, posterTex: null, playing: false, img, label: medium.label };
+  const vs = { mode: 'pending', el: null, tex: null, posterTex: null, playing: false, img, label: medium.label, breite: w, hoehe: h, poster: medium.poster || '' };
   videoSchirme.push(vs);
 
   function setStatus(status) {
@@ -2939,6 +3062,7 @@ function addScreen(st, medium, w, x, y) {
           : (vs.mode === 'extern' ? '– Datei fehlt, Fallback-Link aktiv' : '– Datei fehlt, Platzhalter aktiv'));
     }, { once: true });
     v.addEventListener('ended', () => {
+      if (kinoFilm && kinoFilm.vs === vs) kinoEnde();
       vs.playing = false;
       v.currentTime = 0;
       imgMat.map = vs.posterTex || screenTexture(medium.label, 'Klicken zum Abspielen', medium.datei);
@@ -2959,15 +3083,7 @@ function addScreen(st, medium, w, x, y) {
     },
     run: () => {
       if (vs.mode === 'file') {
-        if (vs.playing) { vs.el.pause(); vs.playing = false; return; }
-        if (!vs.tex) {
-          vs.tex = new THREE.VideoTexture(vs.el);
-          vs.tex.colorSpace = THREE.SRGBColorSpace;
-        }
-        videoSchirme.forEach(o => { if (o !== vs && o.playing) { o.el.pause(); o.playing = false; } });
-        if (vs.el.readyState >= 3) { imgMat.map = vs.tex; imgMat.needsUpdate = true; } else setStatus('Film lädt');
-        vs.playing = true;
-        vs.el.play().catch(() => { vs.playing = false; });
+        kinoStart(vs);
       } else if (vs.mode === 'extern') {
         console.info('[werkstatt] öffne extern (Video-Fallback):', medium.fallback_url);
         window.open(medium.fallback_url, '_blank');
@@ -3320,7 +3436,7 @@ resume.addEventListener('click', e => {
 // Doppel-Auslösung (z. B. Doppelklick öffnet sonst zwei Tabs).
 let lastActionT = 0;
 function runAction(obj) {
-  if (aussenAktiv) return;
+  if (aussenAktiv || kinoFilm) return;
   const now = performance.now();
   if (now - lastActionT < 350) return;
   lastActionT = now;
@@ -3491,9 +3607,11 @@ function stufeSetzen(n, merken) {
   const wunsch = parseInt(new URLSearchParams(location.search).get('stufe'), 10);
   let start = 0;
   if (/intel|swiftshader|llvmpipe|basic render/i.test(gpuName) && !/arc/i.test(gpuName)) start = 2;
+  // Ältere eingebaute Intel-Grafik ("HD Graphics", nicht UHD, Iris oder Arc): gleich ohne Kantenglättung und Schimmer
+  if (/intel.r. hd graphics/i.test(gpuName)) start = 4;
   try {
     const alt = parseInt(localStorage.getItem('werkstatt-stufe'), 10);
-    if (alt >= 0) start = Math.max(start, alt - 1);
+    if (alt >= 0) start = Math.max(start, alt >= 4 ? alt : alt - 1);
   } catch (e) { /* dann eben ohne */ }
   if (wunsch >= 0) start = wunsch;
   stufeSetzen(start, false);
@@ -3533,7 +3651,7 @@ function tick() {
     if (!sealed && introT >= T.unlock + 0.6) sealMaterials();
   }
 
-  if (unlocked && !aussenAktiv && dt > 0) {
+  if (unlocked && !aussenAktiv && !kinoFilm && dt > 0) {
     const speed = 3.1;
     const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const dreh = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
@@ -3576,7 +3694,7 @@ function tick() {
       const chit = raycaster.intersectObjects(clickables, false)[0];
       aimed = (chit && chit.distance < 9.5) ? chit.object : null;
     }
-    const hud = aimed && !aussenAktiv ? aimed.userData.action.hud() : '';
+    const hud = aimed && !aussenAktiv && !kinoFilm ? aimed.userData.action.hud() : '';
     if (hud !== lastHud) {
       lastHud = hud;
       aimEl.classList.toggle('on', !!hud);
@@ -3613,7 +3731,7 @@ function tick() {
     }
   }
 
-  composer.render();
+  if (!kinoStill) composer.render();
 }
 tick();
 
