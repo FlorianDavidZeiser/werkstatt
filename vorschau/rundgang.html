@@ -1,0 +1,3762 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aus der Werkstatt · Rundgang</title>
+<meta name="description" content="Die begehbare Werkstatt: ein Raum zum Durchlaufen, mit allen Stücken von 2022 bis 2026. Für Laptop oder PC.">
+<link href="lib/fonts/fonts.css" rel="stylesheet">
+<style>
+  /* Identitaet der lesbaren Seite: Papier, Tinte, Tannengruen. */
+  :root {
+    --bg: #F1EEE7;
+    --surface: #FBF9F4;
+    --ink: #1D1A15;
+    --soft: #6B655B;
+    --accent: #13705C;
+    --line: #E0DACD;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); }
+  body {
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  canvas { display: block; position: fixed; inset: 0; z-index: 0; }
+
+  .veil {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
+    background: var(--bg);
+  }
+  .mark { width: 26px; height: 3px; background: var(--accent); margin-bottom: 30px; }
+  .eyebrow {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    text-transform: uppercase; letter-spacing: .14em; font-size: 12px;
+    color: var(--accent); margin-bottom: 20px;
+  }
+  .veil h1, .veil h2 {
+    font-weight: 700; letter-spacing: -0.02em; line-height: 1.1;
+    font-size: clamp(28px, 4.4vw, 54px);
+  }
+  .veil .sub {
+    margin-top: 16px; font-size: clamp(15px, 1.5vw, 18px);
+    color: var(--soft); max-width: 46ch; line-height: 1.6;
+  }
+  .veil .steuer { margin: 22px 0 6px; font-size: 15px; color: var(--ink, #1D1A15); line-height: 1.7; max-width: 60ch; }
+  .veil .steuer b { font-weight: 600; color: var(--accent); }
+  .veil .foot {
+    position: absolute; bottom: 32px; left: 24px; right: 24px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft);
+  }
+  .backlink {
+    margin-top: 26px; font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--accent); text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    padding-bottom: 3px;
+  }
+  .backlink:hover { border-bottom-color: var(--accent); }
+
+  #enterBtn {
+    margin-top: 46px; padding: 15px 54px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px; font-weight: 700; letter-spacing: .22em; text-indent: .22em; text-transform: uppercase;
+    color: var(--accent); background: transparent;
+    border: 1px solid var(--accent); border-radius: 2px;
+    cursor: pointer; transition: all .35s ease; outline: none;
+  }
+  #enterBtn:disabled { color: var(--soft); border-color: var(--line); cursor: default; }
+  #enterBtn:not(:disabled):hover { background: var(--accent); color: var(--bg); }
+  #enterBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  #loadbar { width: 210px; height: 2px; margin-top: 24px; background: var(--line); }
+  #loadbar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width .3s ease; }
+
+  #gate { display: none; z-index: 40; }
+  #gate p { max-width: 36em; line-height: 1.7; color: var(--soft); font-size: 16px; margin-top: 16px; }
+  #gate a { color: var(--accent); font-weight: 600; text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+
+  #code { position: fixed; inset: 0; z-index: 6; margin: 0; padding: 30px 38px; display: none; pointer-events: none; overflow: hidden; column-count: 2; column-gap: 46px; font: 700 clamp(12px, 1.12vw, 17px)/1.55 "IBM Plex Mono", ui-monospace, monospace; color: #35F07C; white-space: pre; }
+  #vig { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 50%, rgba(0,0,0,.42) 100%); }
+  #fader { position: fixed; inset: 0; z-index: 20; background: #F1EEE7; opacity: 1; pointer-events: none; transition: opacity 1.6s ease; }
+
+  #hint {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
+    z-index: 10; padding: 10px 22px; border-radius: 3px;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #efe9dc;
+    background: rgba(22, 18, 12, .62); border: 1px solid rgba(241, 238, 231, .14);
+    opacity: 0; transition: opacity 1.2s ease; pointer-events: none; white-space: nowrap;
+  }
+  #resume {
+    position: fixed; inset: 0; z-index: 25; display: none;
+    flex-direction: column; gap: 22px;
+    align-items: center; justify-content: center;
+    background: rgba(22, 18, 12, .72); cursor: pointer;
+  }
+  #resume span {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 12px; letter-spacing: .26em; text-indent: .26em; text-transform: uppercase;
+    color: #efe9dc; padding: 16px 40px; border: 1px solid rgba(241, 238, 231, .35); border-radius: 2px;
+  }
+  #resume a {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+    color: #cdc4b2; text-decoration: none; border-bottom: 1px solid rgba(205, 196, 178, .4);
+    padding-bottom: 2px;
+  }
+
+  /* Zielpunkt in der Bildmitte plus Handlungs-Hinweis fuer Klickbares */
+  #aim {
+    position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px;
+    border-radius: 50%; background: rgba(241, 238, 231, .32);
+    z-index: 10; pointer-events: none; transition: background .18s ease, transform .18s ease;
+    display: none;
+  }
+  #aim.on { background: rgba(241, 238, 231, .85); transform: scale(1.5); }
+  #action {
+    position: fixed; left: 50%; top: calc(50% + 28px); transform: translateX(-50%);
+    z-index: 10; font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: #f1eee7; background: rgba(22, 18, 12, .66);
+    border: 1px solid rgba(31, 163, 127, .4);
+    padding: 7px 14px; border-radius: 3px;
+    opacity: 0; transition: opacity .18s ease; pointer-events: none; white-space: nowrap;
+  }
+</style>
+<style>
+  /* Startschirm: dieselbe Form wie die Startseite */
+  #start.veil { display: block; text-align: left; overflow: auto; padding: 16vh max(28px, calc((100vw - 980px) / 2 + 28px)) 48px; }
+  #start.veil h1 { font-size: clamp(2.5rem, 7vw, 4.4rem); line-height: 1.08; letter-spacing: -0.022em; max-width: 15ch; margin: 0 0 28px; }
+  #start.veil .sub, #start.veil .steuer { font-size: clamp(1.1rem, 2.2vw, 1.3rem); line-height: 1.55; max-width: 46ch; margin: 0 0 14px; color: #1D1A15; }
+  #start.veil .steuer { color: #6B655B; }
+  #start #enterBtn { display: block; margin: 26px 0 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; font-size: clamp(1.1rem, 2.2vw, 1.3rem); font-weight: 400; letter-spacing: 0; text-indent: 0; text-transform: none; color: var(--accent); transition: none; cursor: pointer; }
+  #start #enterBtn:disabled { color: #6B655B; cursor: default; }
+  #start #enterBtn:not(:disabled):hover { background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 5px; }
+  #start #loadbar { display: none; }
+  #start .backlink { display: block; width: max-content; margin-top: 14px; padding: 0; border: 0; font: inherit; font-size: .9rem; letter-spacing: 0; text-transform: none; color: #6B655B; }
+  #start .backlink:hover { text-decoration: underline; text-underline-offset: 5px; }
+  /* Pausenschirm in derselben Form: kein Kasten, keine Sperrschrift */
+  #resume { gap: 12px; }
+  #resume span { font-family: inherit; font-size: clamp(1.1rem, 2.2vw, 1.3rem); letter-spacing: 0; text-indent: 0; text-transform: none; padding: 0; border: 0; border-radius: 0; color: #F1EEE7; }
+  #resume a { font-family: inherit; font-size: .9rem; letter-spacing: 0; text-transform: none; border: 0; padding: 0; color: #cdc4b2; }
+  #resume a:hover { text-decoration: underline; text-underline-offset: 5px; }
+</style>
+</head>
+<body>
+
+<div class="veil" id="gate">
+  
+  <h2>Am Laptop oder PC öffnen</h2>
+  <p>Der Rundgang braucht Tastatur und Maus.<br>
+     <a id="gateMail" href="mailto:?subject=Aus%20der%20Werkstatt%3A%20Rundgang">Link per E-Mail an mich selbst schicken&nbsp;&rarr;</a></p>
+  <script>(function(){var a=document.getElementById('gateMail');if(!a)return;var u=new URL('./',location.href).href;
+  a.href='mailto:?subject='+encodeURIComponent('Aus der Werkstatt: Rundgang')+'&body='+encodeURIComponent('Am Laptop oder PC öffnen:\n'+u);})();</script>
+</div>
+
+<div class="veil" id="start">
+  
+    <h1>Aus der Werkstatt</h1>
+  <p class="sub">Ein Rundgang durch drei Räume, mit allen Stücken von 2022 bis 2026.</p>
+  <p class="sub">Die Werkstatt ist interaktiv. Die Stücke lassen sich öffnen, abspielen und ausprobieren.</p>
+  <p class="steuer">Gehen und drehen mit den Pfeiltasten.<br>Umschauen mit Maus oder Touchpad.<br>Klick oder Enter öffnet ein Stück, Esc gibt die Maus frei.</p>
+  <button id="enterBtn" disabled>Wird vorbereitet &hellip;</button>
+  <div id="loadbar"><i></i></div>
+  <a class="backlink" href="index.html">Zur Startseite</a>
+</div>
+
+<pre id="code" aria-hidden="true"></pre>
+<div id="vig"></div>
+<div id="fader"></div>
+<div id="hint">Pfeiltasten gehen und drehen &nbsp;&middot;&nbsp; Maus umschauen &nbsp;&middot;&nbsp; Klick oder Enter öffnet ein Stück</div>
+<div id="resume"><span>Klicken zum Fortsetzen</span><a href="index.html">Zur Startseite</a></div>
+<div id="aim"></div>
+<div id="action"></div>
+
+<script>
+// Geraeteweiche und CDN-Watchdog als klassisches Script: laeuft auch, wenn der
+// three.js-Import (CDN) fehlschlaegt, damit nie ein stummer toter Screen entsteht.
+(function () {
+  var fine = matchMedia('(pointer: fine)').matches;
+  var hover = matchMedia('(hover: hover)').matches;
+  var small = Math.min(screen.width || 10000, screen.height || 10000) < 600;
+  window.__useGate = (!fine && !hover) || small;
+  if (window.__useGate) {
+    document.addEventListener('DOMContentLoaded', function () {
+      document.getElementById('gate').style.display = 'flex';
+      document.getElementById('start').style.display = 'none';
+      document.getElementById('fader').style.display = 'none';
+    });
+    return;
+  }
+  setTimeout(function () {
+    if (window.__galleryLoaded) return;
+    var btn = document.getElementById('enterBtn');
+    var foot = document.querySelector('#start .foot');
+    // Originaltexte merken: laedt das CDN doch noch (nur langsam), stellt
+    // die Lade-Finalisierung im Modul beide Texte wieder her.
+    if (foot) { window.__origFoot = foot.textContent; foot.textContent = 'Die 3D-Ansicht konnte nicht geladen werden. Bitte die Seite neu laden.'; }
+    if (btn) btn.textContent = 'Nicht geladen';
+  }, 9000);
+})();
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./lib/three/build/three.module.min.js",
+    "three/addons/": "./lib/three/addons/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* __EXPONATE_FALLBACK_START__
+   Eingebaute Kopie von exponate.json, greift nur, wenn fetch() scheitert
+   (z. B. Doppelklick per file://). Gepflegt wird ausschliesslich exponate.json;
+   nach Aenderungen dort diese Kopie mitziehen. */
+const EXPONATE_FALLBACK = {
+  "person": {
+    "name": "Florian David Zeiser",
+    "tagline": "Willkommen in meiner Werkstatt.",
+    "kontakt": {
+      "email": "",
+      "linkedin": ""
+    }
+  },
+  "phasen": [
+    {
+      "id": "p1",
+      "nr": "01",
+      "titel": "Ein Bild, ein Text",
+      "zeitraum": "2022–2023"
+    },
+    {
+      "id": "p2",
+      "nr": "02",
+      "titel": "Ein Film, ein Spiel",
+      "zeitraum": "2023–2025"
+    },
+    {
+      "id": "p3",
+      "nr": "03",
+      "titel": "Zum Hineingehen",
+      "zeitraum": "2026"
+    }
+  ],
+  "exponate": [
+    {
+      "id": "salmon",
+      "phase": "p1",
+      "sort": "2022-10",
+      "datum": "Oktober 2022",
+      "titel": "Salmon",
+      "tag": "KI-Bild · 2022 und 2026",
+      "dauer": "",
+      "aussage": "Erste Versuche mit generativer KI in Midjourney: „a salmon swimming down a river“. Es sah aus wie eine Mischung aus Tiefkühl-Lachs und Sushi, die den Fluss hinabtreibt. Daneben hängt derselbe Prompt vom November 2026.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/salmon.png",
+          "label": "Oktober 2022"
+        },
+        {
+          "typ": "bild",
+          "datei": "bilder/salmon-2026.jpg",
+          "label": "November 2026",
+          "terminal": {
+            "prompt": "a salmon swimming down a river",
+            "stand": "November 2026",
+            "jahr": "2026"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-moment",
+      "phase": "p1",
+      "sort": "2023-02",
+      "datum": "Februar 2023",
+      "titel": "AI Moment: Humanity on the Edge",
+      "tag": "Buch · Amazon · Self-Publishing",
+      "dauer": "",
+      "aussage": "Ein Experiment: ein Roman, gemeinsam mit ChatGPT geschrieben. Das war deutlich aufwendiger, als ihn selbst zu schreiben. Damals hatte ChatGPT noch keinen Internetzugang.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/buch-cover.jpg",
+          "seiten": 0.625
+        },
+        {
+          "typ": "link",
+          "url": "stuecke/vorwort-ai-moment.html",
+          "label": "Vorwort lesen",
+          "lesen": {
+            "titel": "Vorwort",
+            "aus": "Aus: AI Moment: Humanity on the Edge. Geschrieben im Februar 2023, unverändert.",
+            "absaetze": [
+              "Was ist heute mit öffentlich zugänglicher KI alles möglich?",
+              "Diese Frage führte mich zu dem Experiment, das hier mittlerweile als Buch vorliegt. Nachdem im August 2022 ein erster Medienhype um mittels generativer Künstlicher Intelligenz erzeugte Bilder („DALLE-2“, „MidJourney“, „StableDiffusion“) aufkam, war ich von den Möglichkeiten fasziniert.",
+              "Zwei Monate später, im Oktober, wurde ich zufällig auf ein Tool namens „Lex“ aufmerksam. Der Account war in wenigen Minuten angelegt. Direkt im Anschluss begann ich gespannt, meine ersten Erfahrungen mit dem bereits seit 2020 verfügbaren GPT3-Modell zu sammeln – und KI bei der Texterstellung selbst zu erleben.",
+              "Im Dezember wurde „ChatGPT“ für die Öffentlichkeit zugänglich. Mir war zu Beginn nicht bewusst, was außer dem Chatbot-Interface anders sein sollte als bei den Tests mit „Lex“.\nSo probierte ich das neue Tool mit geringen Erwartungen – und siehe da, diese wurden um Längen übertroffen. Schnell überkam mich das Gefühl, hier findet gerade „Disruption in Echtzeit“ statt.",
+              "Damit war ich nicht allein und es brauchte keine 48 Stunden, bis die Social-Media-Welt voll von Posts und Videos war. Kurze Zeit später erreichte die Welle auch die regulären Medien.\nMir kam die Frage in den Sinn, ob man „gemeinsam“ mit ChatGPT z.B. auch ein Buch schreiben könnte? Auch damit war ich selbstverständlich nicht allein. Bereits Ende Dezember 2022 bin ich über Artikel auf einige mittels KI erstellte Kinderbücher gestoßen. Mit wirklich schönen Illustrationen, aber eben auch eher weniger Text.",
+              "Geht das auch mit noch „mehr Story“, in Richtung eines Thrillers? Und sind die gerade aufkommenden Tools vielleicht die Lösung für jemanden, der grundsätzlich gerne schreibt, sich bisher jedoch noch nicht an ein Buch gewagt hat?",
+              "Je mehr ich mich mit ChatGPT beschäftigte, desto mehr konnte ich mir vorstellen, dass die aktuellen Entwicklungen später einmal als „AI-Moment“ in unser kollektives Gedächtnis eingehen könnte – daher auch der Titel des Buches!",
+              "Die Geschichte einer Künstlichen Intelligenz, die außer Kontrolle gerät, ist nun wahrlich nichts Neues. Von allen realen Möglichkeiten dafür einmal abgesehen, kann ich aus meiner Warte sagen: Das Szenario fühlte sich selten so real an wie heute.",
+              "Ob mittels KI tatsächlich eine richtige Geschichte geschrieben werden kann, und ob die Vermischung realer Ereignisse mit Fiktion spannend ist bzw. zum Nachdenken anregt, das müssen Sie als Leser selbst beurteilen.",
+              "Ich wünsche eine erhellende Lektüre!"
+            ],
+            "signatur": "Florian David Zeiser,\nIm Februar 2023"
+          }
+        },
+        {
+          "typ": "link",
+          "url": "https://amzn.eu/d/0ftPwR1Y",
+          "label": "Auf Amazon ansehen"
+        }
+      ]
+    },
+    {
+      "id": "uhren",
+      "phase": "p1",
+      "sort": "2023-11",
+      "datum": "November 2023",
+      "titel": "Uhren",
+      "tag": "Beobachtung",
+      "dauer": "",
+      "aussage": "ChatGPT konnte meine Armbanduhr nicht lesen. Und damals malten alle Bildmodelle nur „10:10“.",
+      "rang": "schlank",
+      "medien": [
+        {
+          "typ": "uhr"
+        }
+      ]
+    },
+    {
+      "id": "fire-protection",
+      "phase": "p2",
+      "sort": "2023-12",
+      "datum": "Ende 2023 → März 2025",
+      "titel": "Fire Protection, zweimal gebaut",
+      "tag": "Video-Experiment · Vorher / Nachher",
+      "dauer": "",
+      "aussage": "Dieselbe Idee als Video, zweimal gebaut: Ende 2023 und im März 2025.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "video",
+          "datei": "videos/fire-protection-1.mp4",
+          "poster": "bilder/fire-protection-1.jpg",
+          "fallback_url": "",
+          "label": "Video 2023",
+          "dauer": "30 Sekunden"
+        },
+        {
+          "typ": "video",
+          "datei": "videos/fire-protection-2.mp4",
+          "poster": "bilder/fire-protection-2.jpg",
+          "fallback_url": "",
+          "label": "Video 2025",
+          "dauer": "59 Sekunden"
+        }
+      ],
+      "dauer_tafel": "30 und 59 Sekunden",
+      "note": "Eines meiner ersten Videoexperimente."
+    },
+    {
+      "id": "meeting-monster",
+      "phase": "p2",
+      "sort": "2025-10",
+      "datum": "Oktober 2025",
+      "titel": "Meeting-Monster",
+      "tag": "HTML-Experiment",
+      "dauer": "etwa 10 Min.",
+      "aussage": "Ein kleines HTML-Stück zum Thema Meeting-Kultur.",
+      "rang": "schlank",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/meeting-monster.jpg"
+        },
+        {
+          "typ": "link",
+          "url": "stuecke/meeting-monster.html",
+          "label": "Ansehen"
+        }
+      ],
+      "dauer_tafel": "etwa 10 Minuten"
+    },
+    {
+      "id": "data-center-guardian",
+      "phase": "p2",
+      "sort": "2025-12",
+      "datum": "Ende 2025",
+      "titel": "Data Center Guardian",
+      "tag": "Defender of the Grid · 3D-Arcade, mit KI gebaut",
+      "dauer": "so lange du willst",
+      "aussage": "Ein Browser-Spiel in einer einzigen HTML-Datei, ohne Programmiererfahrung mit KI gebaut. Es hat Sound, Gegnerwellen und eine steigende Schwierigkeit.",
+      "note": "Aktuell nur Desktop / PC.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/data-center-guardian-szene.jpg",
+          "alt_datei": "bilder/data-center-guardian.jpg"
+        },
+        {
+          "typ": "link",
+          "url": "https://floriandavidzeiser.github.io/data-center-guardian/",
+          "label": "Ansehen"
+        },
+        {
+          "typ": "link",
+          "url": "https://github.com/FlorianDavidZeiser/data-center-guardian",
+          "label": "Code ansehen"
+        }
+      ]
+    },
+    {
+      "id": "future-city-walk",
+      "phase": "p3",
+      "sort": "2026-04",
+      "datum": "Ostern 2026",
+      "titel": "Future City Walk 2035",
+      "tag": "Interaktive Simulation",
+      "dauer": "30 bis 40 Min.",
+      "aussage": "Ein Spaziergang durch vier Stadt-Zukünfte im Jahr 2035. Jede Stadt folgt einer eigenen Logik und hat eine eigene Hauptfigur.",
+      "note": "Browser reicht.",
+      "rang": "aushaengeschild",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/future-city-walk.png"
+        },
+        {
+          "typ": "link",
+          "url": "https://floriandavidzeiser.github.io/future-city-walk2035/",
+          "label": "Ansehen"
+        },
+        {
+          "typ": "link",
+          "url": "https://github.com/FlorianDavidZeiser/future-city-walk2035",
+          "label": "Code ansehen"
+        }
+      ],
+      "dauer_tafel": "30 bis 40 Minuten. Ein erster Einblick nach 15 Minuten."
+    },
+    {
+      "id": "aus-der-zeit-gefallen",
+      "phase": "p3",
+      "sort": "2026-06",
+      "datum": "Juni 2026",
+      "titel": "Aus der Zeit gefallen",
+      "tag": "Interaktives Stück",
+      "dauer": "etwa 5 Min.",
+      "aussage": "Ein interaktives Stück zur Zukunft der Arbeit.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/aus-der-zeit-gefallen-szene.jpg",
+          "alt_datei": "bilder/aus-der-zeit-gefallen.png"
+        },
+        {
+          "typ": "link",
+          "url": "https://floriandavidzeiser.github.io/aus-der-zeit-gefallen/",
+          "label": "Ansehen"
+        }
+      ],
+      "dauer_tafel": "etwa 5 Minuten"
+    },
+    {
+      "id": "ai-slop-pandemic",
+      "phase": "p3",
+      "sort": "2026-07",
+      "datum": "Juli 2026",
+      "titel": "AI Slop Pandemic",
+      "tag": "Comic-Satire · Scroll-Graphic-Novel",
+      "dauer": "etwa 10 Min.",
+      "aussage": "Eine Comic-Satire über die Flut generierter Inhalte, als scrollbare Graphic Novel gebaut.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/ai-slop-pandemic-szene.jpg",
+          "alt_datei": "bilder/ai-slop-pandemic.png"
+        },
+        {
+          "typ": "link",
+          "url": "https://floriandavidzeiser.github.io/ai-slop-pandemic/",
+          "label": "Ansehen"
+        }
+      ],
+      "dauer_tafel": "etwa 10 Minuten"
+    },
+    {
+      "id": "eine-strasse-vier-zukuenfte",
+      "phase": "p3",
+      "sort": "2026-11",
+      "datum": "November 2026",
+      "titel": "Eine Straße. Vier Zukünfte.",
+      "tag": "Begehbares 3D-Modell · Szenarien 2035",
+      "dauer": "etwa 30 Min.",
+      "aussage": "Dieselbe Straße in vier Szenarien für 2035. Dazu kommen Meldungen aus dem letzten Jahr, jede mit Quelle.",
+      "note": "Arbeitsstand. Am Laptop, mit Tastatur und Maus.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/eine-strasse-vier-zukuenfte.jpg"
+        },
+        {
+          "typ": "link",
+          "url": "stuecke/eine-strasse-vier-zukuenfte.html",
+          "label": "Ansehen"
+        }
+      ],
+      "dauer_tafel": "etwa 30 Minuten"
+    },
+    {
+      "id": "sulzburg-3d",
+      "phase": "p3",
+      "sort": "2026-11b",
+      "datum": "November 2026",
+      "titel": "Sulzburg in 3D",
+      "tag": "Digitales Abbild · offene Daten",
+      "dauer": "etwa 10 Min.",
+      "aussage": "Sulzburg als 3D-Modell aus offenen Daten: das Gelände, 2.366 Gebäude und gut 66.000 Bäume, so wie Vermessung und Luftbild sie zeigen. Mit Geschichte, Sonnenstand, Wetter und einer Fahrt durch den Ort.",
+      "note": "Daten: LGL BW, DWD, OpenStreetMap, NVBW/MobiData BW, BNetzA. Privates Projekt.",
+      "rang": "anker",
+      "medien": [
+        {
+          "typ": "bild",
+          "datei": "bilder/sulzburg-3d.jpg"
+        },
+        {
+          "typ": "link",
+          "url": "https://floriandavidzeiser.github.io/sulzburg-3d/web/",
+          "label": "Ansehen"
+        }
+      ],
+      "dauer_tafel": "etwa 10 Minuten"
+    }
+  ]
+};
+/* __EXPONATE_FALLBACK_END__ */
+
+// ---------------------------------------------------------------- Geräteweiche
+window.__galleryLoaded = true;
+let DATA_FALLBACK_AKTIV = false;
+if (!window.__useGate) boot();
+
+async function boot() {
+  // Einzige Wahrheit ist exponate.json; die eingebaute Kopie ist nur das Netz
+  // fuer den Doppelklick-Start ohne Server.
+  let data;
+  try {
+    const r = await fetch('exponate.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    data = await r.json();
+    console.info('[werkstatt] Inhalte aus exponate.json geladen.');
+  } catch (e) {
+    data = EXPONATE_FALLBACK;
+    DATA_FALLBACK_AKTIV = true;
+    console.warn('[werkstatt] exponate.json nicht erreichbar (file://?), eingebaute Kopie aktiv.');
+    console.info('[werkstatt] Tipp: lokalen Server starten, z. B. "py -m http.server" im Werkstatt-Ordner, dann http://localhost:8000/werkstatt.html öffnen.');
+  }
+  // Canvas-Beschriftungen brauchen die Webfonts; notfalls nach 2.5s mit Fallback zeichnen.
+  try {
+    await Promise.race([
+      Promise.all([
+        document.fonts.load('700 96px "IBM Plex Sans"'),
+        document.fonts.load('400 60px "IBM Plex Sans"'),
+        document.fonts.load('500 60px "IBM Plex Sans"'),
+        document.fonts.load('600 60px "IBM Plex Sans"'),
+        document.fonts.load('400 52px "IBM Plex Mono"'),
+        document.fonts.load('700 52px "IBM Plex Mono"'),
+        document.fonts.load('italic 500 96px "EB Garamond"')
+      ]),
+      new Promise(res => setTimeout(res, 2500))
+    ]);
+  } catch (e) { /* Fallback-Font ist akzeptabel */ }
+  init(data);
+}
+
+function init(DATA) {
+
+// ---------------------------------------------------------------- Grundgerüst
+const PAL = {
+  fog: 0x0b1210,
+  wand: 0x1f4239, decke: 0x0c1412, rahmen: 0x8f7a4c,
+  holzDunkel: 0x6b4f35, lampe: 0x1d4a3e,
+  warmLicht: 0xffdcb0,
+  glowWarm: new THREE.Color(1.25, 1.08, 0.82),
+  glowGruen: new THREE.Color(0x13705c),
+  // Canvas-Farben (Identitaet der Seite)
+  cPaper: '#F4F1E9', cPaperDim: '#ECE7DB', cInk: '#1D1A15', cSoft: '#6B655B',
+  cAccent: '#13705C', cLine: '#DCD5C6'
+};
+const EYE = 1.7;
+
+// ------------------------------------------- Inhaltsmodell -> Weg (aus den Daten)
+// Array-Reihenfolge = Chronologie = Weg. Das Aushaengeschild bekommt das Finale
+// des Wegs (BAUANLEITUNG 5.2), alle anderen haengen links/rechts wechselnd.
+const phasenById = {};
+(DATA.phasen || []).forEach(p => { phasenById[p.id] = p; });
+const alleExponate = DATA.exponate || [];
+const aushaengeschild = alleExponate.find(e => e.rang === 'aushaengeschild') || alleExponate[alleExponate.length - 1];
+const wandExponate = alleExponate.filter(e => e !== aushaengeschild && e.ort !== 'tor');
+
+function spanOf(ex) {
+  const videos = (ex.medien || []).filter(m => m.typ === 'video').length;
+  if (videos >= 2) return 7.9;
+  if ((ex.medien || []).filter(m => m.typ === 'bild').length >= 2) return 6.7;
+  if ((ex.medien || []).some(m => m.typ === 'wheel')) return 5.2;
+  if (ex.rang === 'anker') return 4.6;
+  return 3.0;
+}
+const GAP = 1.7, SCHWELLE_ABSTAND = 3.6;
+const layout = [];
+const schwellen = [];
+let zCur = -1.4, lastPhase = null, soloSeite = 1;
+for (let i = 0; i < wandExponate.length;) {
+  const a = wandExponate[i];
+  if (a.phase !== lastPhase) {
+    schwellen.push({ phase: phasenById[a.phase] || { nr: '', titel: '', zeitraum: '' }, z: zCur });
+    zCur -= SCHWELLE_ABSTAND;
+    lastPhase = a.phase;
+  }
+  const b = (wandExponate[i + 1] && wandExponate[i + 1].phase === a.phase) ? wandExponate[i + 1] : null;
+  const span = Math.max(spanOf(a), b ? spanOf(b) : 0);
+  if (b) {
+    layout.push({ ex: a, z: zCur - span / 2, seite: -1 });
+    layout.push({ ex: b, z: zCur - span / 2, seite: 1 });
+  } else {
+    layout.push({ ex: a, z: zCur - span / 2, seite: soloSeite });
+    soloSeite *= -1;
+  }
+  zCur -= span + GAP;
+  i += b ? 2 : 1;
+}
+const HALL = {
+  halfW: 4.3, height: 4.4, zStart: 8.2,
+  zFlareA: zCur - 0.4, zFlareB: zCur - 4.6,
+  halfWWide: 6.6, zEnd: zCur - 12.6
+};
+const WERKBANK_Z = 3.4;
+
+// Deckenbalken alle gut drei Meter, an jeder Phasen-Schwelle sitzt einer fest.
+const BALKEN_Z = schwellen.map(sw => sw.z);
+for (let z = HALL.zStart - 1.7; z > HALL.zEnd + 0.9; z -= 3.3) {
+  if (!schwellen.some(sw => Math.abs(sw.z - z) < 1.5)) BALKEN_Z.push(z);
+}
+BALKEN_Z.sort((p, q) => q - p);
+// Lampen hängen mittig in jedem zweiten Balkenfeld.
+const LAMPEN_Z = [];
+for (let i = 0; i < BALKEN_Z.length - 1; i += 2) LAMPEN_Z.push((BALKEN_Z[i] + BALKEN_Z[i + 1]) / 2);
+
+// ------------------------------------------------------------------- Renderer
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
+} catch (e) {
+  const g = document.getElementById('gate');
+  g.style.display = 'flex';
+  g.querySelector('h2').textContent = 'Die 3D-Ansicht konnte nicht gestartet werden';
+  g.querySelector('p').innerHTML = 'Bitte einen aktuellen Chrome oder Edge verwenden. <a href="index.html">Hier geht es zur Startseite</a>.';
+  document.getElementById('start').style.display = 'none';
+  document.getElementById('fader').style.display = 'none';
+  return;
+}
+// 1.6 statt 2.0: auf Galerieabstand nicht unterscheidbar, spart ~40% Füllrate.
+const PR_CAP = 1.6;
+const PR = Math.min(window.devicePixelRatio || 1, PR_CAP);
+let curPR = PR;
+renderer.setPixelRatio(PR);
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.enabled = false; // Innenraum mit fluechigem Licht: Schatten gespart
+renderer.setClearColor(PAL.fog);
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(PAL.fog, 26, 120);
+
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.1, 300);
+camera.position.set(0, EYE, HALL.zStart - 1.6);
+camera.rotation.order = 'YXZ';
+
+const controls = new PointerLockControls(camera, document.body);
+
+// ------------------------------------------------------------------- Lichter
+// Helles, warmes Raumlicht; die Werkstattlampen setzen Akzente.
+const HEMI_MAX = 2.4;
+const hemi = new THREE.HemisphereLight(0xfff4e4, 0xb9a88e, 0);
+scene.add(hemi);
+
+const innenLights = [];
+function addPoint(color, intensity, dist, x, y, z) {
+  const l = new THREE.PointLight(color, intensity, dist, 2);
+  l.position.set(x, y, z);
+  l.userData.base = intensity;
+  l.intensity = 0;
+  innenLights.push(l);
+  scene.add(l);
+  return l;
+}
+LAMPEN_Z.forEach((z, i) => { if (i % 2 === 0) addPoint(PAL.warmLicht, 9, 20, 0, 3.0, z); });
+addPoint(0xffe2b8, 9 * 1.2, 24, 0, 3.0, HALL.zEnd + 4.2); // Finale
+
+// -------------------------------------------------- Canvas-Texturen (Beschriftung)
+const warmTex = [];
+function canvasTexture(draw, w, h) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  warmTex.push(tex);
+  return tex;
+}
+function wrapLines(ctx, text, maxW) {
+  const words = String(text).split(/\s+/);
+  const lines = [];
+  let cur = '';
+  for (const wd of words) {
+    const probe = cur ? cur + ' ' + wd : wd;
+    if (ctx.measureText(probe).width > maxW && cur) { lines.push(cur); cur = wd; }
+    else cur = probe;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Beschriftungstafel eines Exponats: Datum, Titel, Tag, Aussage, Badge, Note.
+// Texte kommen 1:1 aus exponate.json und werden nicht umformuliert.
+function plateTexture(ex) {
+  const W = 620, pad = 52, maxW = W - pad * 2;
+  const m = document.createElement('canvas').getContext('2d');
+  const fDatum = '700 27px "IBM Plex Mono", monospace';
+  const fTitel = '700 46px "IBM Plex Sans", sans-serif';
+  const fTag = '400 23px "IBM Plex Mono", monospace';
+  const fAussage = '400 34px "IBM Plex Sans", sans-serif';
+  const fKlein = '400 24px "IBM Plex Mono", monospace';
+  const fDauer = '700 24px "IBM Plex Mono", monospace';
+  // Erst messen, dann zeichnen: Tafelhoehe folgt dem Inhalt.
+  m.font = fTitel; const titelLines = wrapLines(m, ex.titel || '', maxW);
+  m.font = fTag; const tagLines = ex.tag ? wrapLines(m, ex.tag.toUpperCase(), maxW) : [];
+  m.font = fAussage; const ausLines = ex.aussage ? wrapLines(m, ex.aussage, maxW) : [];
+  m.font = fKlein; const noteLines = ex.note ? wrapLines(m, ex.note, maxW) : [];
+  const dauerText = ex.dauer_tafel || ex.dauer;
+  m.font = fDauer; const dauerLines = dauerText ? wrapLines(m, 'Dauer: ' + dauerText, maxW) : [];
+  let H = pad + 30 + 48 + titelLines.length * 53 + 10 + tagLines.length * 33 + 20 + 34
+        + ausLines.length * 47 + 12;
+  if (dauerLines.length) H += 16 + dauerLines.length * 34;
+  if (ex.badge) H += 58;
+  if (noteLines.length) H += 10 + noteLines.length * 33;
+  H += pad - 10;
+  const tex = canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = PAL.cPaper;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = PAL.cLine;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+    let y = pad + 24;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#8A6A2F';
+    ctx.font = fDatum;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.fillText((ex.datum || '').toUpperCase(), pad, y);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    y += 54;
+    ctx.fillStyle = PAL.cInk;
+    ctx.font = fTitel;
+    for (const ln of titelLines) { ctx.fillText(ln, pad, y); y += 53; }
+    y += 4;
+    ctx.fillStyle = PAL.cSoft;
+    ctx.font = fTag;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '2px';
+    for (const ln of tagLines) { ctx.fillText(ln, pad, y); y += 33; }
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    y += 16;
+    ctx.fillStyle = '#8A6A2F';
+    ctx.fillRect(pad, y, 46, 4);
+    y += 40;
+    ctx.fillStyle = PAL.cInk;
+    ctx.font = fAussage;
+    for (const ln of ausLines) { ctx.fillText(ln, pad, y); y += 47; }
+    if (dauerLines.length) {
+      y += 6;
+      ctx.fillStyle = '#8A6A2F';
+      ctx.font = fDauer;
+      for (const ln of dauerLines) { ctx.fillText(ln, pad, y); y += 34; }
+      y += 10;
+      ctx.fillStyle = PAL.cInk;
+    }
+    if (ex.badge) {
+      y += 14;
+      ctx.font = '700 21px "IBM Plex Mono", monospace';
+      const bw = ctx.measureText(ex.badge.toUpperCase()).width + 36;
+      ctx.strokeStyle = PAL.cAccent;
+      ctx.lineWidth = 2;
+      rr(ctx, pad, y - 26, Math.min(bw, maxW), 40, 20);
+      ctx.stroke();
+      ctx.fillStyle = PAL.cAccent;
+      ctx.fillText(ex.badge.toUpperCase(), pad + 18, y + 2);
+      y += 44;
+    }
+    if (noteLines.length) {
+      y += 8;
+      ctx.fillStyle = PAL.cSoft;
+      ctx.font = fKlein;
+      for (const ln of noteLines) { ctx.fillText(ln, pad, y); y += 33; }
+    }
+  }, W, H);
+  return { tex, aspect: W / H };
+}
+
+// Link-Chip: gruener Verweis im Ton der Seite; "oeffnet extern" als kleine Markierung.
+function chipTexture(label, opts = {}) {
+  const W = 560, H = opts.sub ? 148 : 108, pad = 30;
+  return canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = PAL.cPaper;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = opts.leer ? PAL.cLine : PAL.cAccent;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 34px "IBM Plex Mono", monospace';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.fillStyle = opts.leer ? PAL.cSoft : PAL.cAccent;
+    const arrow = opts.extern && !opts.leer ? '  ↗' : '';
+    ctx.fillText(String(label || '').toUpperCase() + arrow, pad, opts.sub ? 44 : h / 2 + 2);
+    if (opts.sub) {
+      ctx.font = '400 21px "IBM Plex Mono", monospace';
+      ctx.fillStyle = PAL.cSoft;
+      ctx.fillText(String(opts.sub).toUpperCase(), pad, 106);
+    }
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }, W, H);
+}
+
+// Platzhalter-Panel: gestrichelte Box mit Dateinamen, wie auf der lesbaren Seite.
+function platzhalterBild(datei, optional) {
+  return canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = PAL.cPaperDim;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(19,112,92,0.55)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([16, 12]);
+    ctx.strokeRect(24, 24, w - 48, h - 48);
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 38px "IBM Plex Mono", monospace';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+    ctx.fillStyle = PAL.cAccent;
+    ctx.fillText('BILD FOLGT', w / 2, h / 2 - 34);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = '400 28px "IBM Plex Mono", monospace';
+    ctx.fillStyle = PAL.cSoft;
+    ctx.fillText(datei + (optional ? '  (optional)' : ''), w / 2, h / 2 + 26);
+  }, 800, 600);
+}
+
+// Platzhalter/Status-Flaeche eines Video-Screens (dunkel, liest sich als Screen).
+function screenTexture(label, status, datei) {
+  return canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#211b13';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(241,238,231,0.14)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 52px "IBM Plex Mono", monospace';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '8px';
+    ctx.fillStyle = '#b9af9e';
+    ctx.fillText(String(label || 'VIDEO').toUpperCase(), w / 2, h / 2 - 56);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    if (status) {
+      ctx.font = '700 30px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#2fbf9c';
+      ctx.fillText(status.toUpperCase(), w / 2, h / 2 + 18);
+    }
+    if (datei) {
+      ctx.font = '400 26px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#8d8474';
+    }
+  }, 1024, 576);
+}
+
+// Grosse Wandschrift (Phasen-Schwellen, Auftakt, Finale-Titel)
+function schriftTexture(text, opts = {}) {
+  const font = opts.font || '700 84px "IBM Plex Mono", monospace';
+  const ls = opts.ls ?? 14;
+  const m = document.createElement('canvas').getContext('2d');
+  m.font = font;
+  if ('letterSpacing' in m) m.letterSpacing = ls + 'px';
+  const tw = Math.min(4096, Math.ceil(m.measureText(text).width) + 80);
+  const th = opts.h || 150;
+  const tex = canvasTexture((ctx, w, h) => {
+    ctx.font = font;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = ls + 'px';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = opts.color || '#EADFC4';
+    ctx.fillText(text, 40, h / 2 + 4);
+  }, tw, th);
+  return { tex, aspect: tw / th };
+}
+
+// Wandwaesche wie von einem warmen Deckenstrahler
+const haloTex = canvasTexture((ctx, w, h) => {
+  const g = ctx.createRadialGradient(w / 2, h * 0.32, 8, w / 2, h * 0.36, w * 0.52);
+  g.addColorStop(0, 'rgba(255,216,164,0.5)');
+  g.addColorStop(0.5, 'rgba(224,178,120,0.16)');
+  g.addColorStop(1, 'rgba(160,120,70,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  const v = ctx.createLinearGradient(0, 0, 0, h);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(0.55, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+}, 512, 512);
+
+// ------------------------------------------------------------------- Gebäude
+// Variante "Galerie": dunkelgrüne Wände, angestrahlte Stücke, dunkler Holzboden.
+// Jede Phase ist ein eigener Raum, verbunden durch Durchgänge mit dem Phasentitel.
+const building = new THREE.Group();
+scene.add(building);
+// Ein Grün für Code, Gitter und Zeitstrahl: helles Terminalgrün.
+const CODEGRUEN = new THREE.Color(0x35f07c);
+
+function rng(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Kachelbare Holztextur: Bretter laufen entlang der Canvas-Y-Achse.
+function holzTextur({ planken = 8, seed = 7, basis = [186, 146, 100], stoesse = true, streuung = 24, groesse = 1024, fuge = 0.45, mas = 1 } = {}) {
+  const tex = canvasTexture((ctx, w, h) => {
+    const rnd = rng(seed);
+    const pw = w / planken;
+    const ton = d => 'rgb(' + Math.round(basis[0] + d) + ',' + Math.round(basis[1] + d * 0.9) + ',' + Math.round(basis[2] + d * 0.8) + ')';
+    for (let p = 0; p < planken; p++) {
+      const x = p * pw;
+      if (stoesse) {
+        const c1 = rnd() * h;
+        const c2 = (c1 + h * (0.4 + rnd() * 0.2)) % h;
+        const lo = Math.min(c1, c2), hi = Math.max(c1, c2);
+        ctx.fillStyle = ton((rnd() - 0.5) * streuung);
+        ctx.fillRect(x, lo, pw, hi - lo);
+        ctx.fillStyle = ton((rnd() - 0.5) * streuung);
+        ctx.fillRect(x, hi, pw, h - hi);
+        ctx.fillRect(x, 0, pw, lo);
+        ctx.fillStyle = 'rgba(46,30,14,' + fuge + ')';
+        ctx.fillRect(x, lo - 1, pw, 2);
+        ctx.fillRect(x, hi - 1, pw, 2);
+      } else {
+        ctx.fillStyle = ton((rnd() - 0.5) * streuung);
+        ctx.fillRect(x, 0, pw, h);
+      }
+      // Maserung: periodische Linien, damit die Textur nahtlos kachelt
+      for (let g = 0; g < 20; g++) {
+        const gx = x + 3 + rnd() * (pw - 6);
+        const amp = 1 + rnd() * 4, k = 1 + Math.floor(rnd() * 3), ph = rnd() * 6.28;
+        const hell = rnd() < 0.45;
+        ctx.strokeStyle = (hell ? 'rgba(255,236,200,' : 'rgba(58,36,14,') + ((0.04 + rnd() * 0.07) * mas) + ')';
+        ctx.lineWidth = 1 + rnd() * 2;
+        ctx.beginPath();
+        for (let y = 0; y <= h; y += 32) {
+          const xx = gx + amp * Math.sin((y / h) * 6.2832 * k + ph);
+          if (y === 0) ctx.moveTo(xx, y); else ctx.lineTo(xx, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(46,30,14,' + fuge + ')';
+      ctx.fillRect(x, 0, 2, h);
+    }
+  }, groesse, groesse);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+const texBoden = holzTextur({ planken: 10, seed: 11, basis: [74, 54, 40], streuung: 6, fuge: 0.3, mas: 0.5 });
+const texWand = canvasTexture((ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#6e6e6e');
+  g.addColorStop(0.16, '#b4b4b4');
+  g.addColorStop(0.4, '#ffffff');
+  g.addColorStop(0.75, '#f4f4f4');
+  g.addColorStop(0.94, '#b0b0b0');
+  g.addColorStop(1, '#808080');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}, 8, 512);
+
+const matDark = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+const matWand = new THREE.MeshStandardMaterial({ color: PAL.wand, map: texWand, roughness: 0.95, metalness: 0 });
+const matLaibung = new THREE.MeshStandardMaterial({ color: 0x14302a, roughness: 0.95, metalness: 0 });
+const matSockel = new THREE.MeshStandardMaterial({ color: 0x0e1a17, roughness: 0.7, metalness: 0 });
+const matMessing = new THREE.MeshBasicMaterial({ color: 0xb49a62, toneMapped: false, transparent: true, opacity: 0 });
+
+const LEISTE_Y = 0.26;
+const TOR_B = 1.7, TOR_H = 3.05;
+// Alles, was beim Eintreten aus dem Boden wächst, sortiert nach Entfernung.
+const aufbauTeile = [];
+function wallQuad(x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const lenGesamt = Math.hypot(dx, dz);
+  const rot = -Math.atan2(dz, dx);
+  const n = Math.max(1, Math.round(lenGesamt / 3.4));
+  const len = lenGesamt / n;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const g = new THREE.Group();
+    g.position.set(x1 + dx * t, 0, z1 + dz * t);
+    g.rotation.y = rot;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(len + 0.002, HALL.height + 0.4, 0.3), matWand);
+    mesh.position.y = (HALL.height + 0.4) / 2 - 0.2;
+    g.add(mesh);
+    const sockel = new THREE.Mesh(new THREE.BoxGeometry(len + 0.002, 0.16, 0.34), matSockel);
+    sockel.position.y = 0.08;
+    g.add(sockel);
+    const leiste = new THREE.Mesh(new THREE.BoxGeometry(len + 0.002, 0.014, 0.312), matMessing);
+    leiste.position.y = 3.62;
+    g.add(leiste);
+    building.add(g);
+    aufbauTeile.push(g);
+  }
+}
+const W = HALL.halfW, WW = HALL.halfWWide;
+wallQuad(-W, HALL.zStart, -W, HALL.zFlareA);
+wallQuad(W, HALL.zStart, W, HALL.zFlareA);
+wallQuad(-W, HALL.zFlareA, -WW, HALL.zFlareB);
+wallQuad(W, HALL.zFlareA, WW, HALL.zFlareB);
+wallQuad(-WW, HALL.zFlareB, -WW, HALL.zEnd);
+wallQuad(WW, HALL.zFlareB, WW, HALL.zEnd);
+wallQuad(-WW - 0.15, HALL.zEnd, WW + 0.15, HALL.zEnd);
+wallQuad(-W - 0.15, HALL.zStart, W + 0.15, HALL.zStart);
+
+const floorLen = HALL.zStart - HALL.zEnd + 0.8;
+const floorZ = (HALL.zStart + HALL.zEnd) / 2;
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.8, floorLen + 0.2),
+  new THREE.MeshStandardMaterial({ color: 0x0c1412, roughness: 1, metalness: 0 }));
+ceiling.rotation.x = Math.PI / 2;
+ceiling.position.set(0, HALL.height, floorZ);
+building.add(ceiling);
+
+texBoden.repeat.set((WW * 2 + 0.6) / 1.9, floorLen / 4.4);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.6, floorLen),
+  new THREE.MeshStandardMaterial({ map: texBoden, roughness: 0.38, metalness: 0.05 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.set(0, 0, floorZ);
+building.add(floor);
+
+// Der Anfang: eine helle, leere Fläche mit feinem Raster. Sie liegt über dem
+// Holzboden und blendet aus, während der Raum entsteht.
+const HELL = new THREE.Color(0xf3f1eb), DUNKEL = new THREE.Color(PAL.fog);
+const hintergrund = new THREE.Color().copy(HELL);
+scene.background = hintergrund;
+const texRaster = canvasTexture((ctx, w, h) => {
+  ctx.fillStyle = '#F3F1EB';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(29,26,21,0.045)';
+  for (let i = 0; i < 8; i++) { ctx.fillRect(i * w / 8, 0, 1, h); ctx.fillRect(0, i * h / 8, w, 1); }
+  ctx.fillStyle = 'rgba(29,26,21,0.15)';
+  [0, w / 2].forEach(p => { ctx.fillRect(p, 0, 2, h); ctx.fillRect(0, p, w, 2); });
+}, 512, 512);
+texRaster.wrapS = texRaster.wrapT = THREE.RepeatWrapping;
+texRaster.repeat.set(280, 280);
+const rasterMat = new THREE.MeshBasicMaterial({ map: texRaster, transparent: true, opacity: 1, depthWrite: false });
+const raster = new THREE.Mesh(new THREE.PlaneGeometry(560, 560), rasterMat);
+raster.rotation.x = -Math.PI / 2;
+raster.position.set(0, 0.003, floorZ);
+raster.renderOrder = 2;
+building.add(raster);
+
+// Lichtinseln: warmer Schein auf dem Boden vor jedem Stück.
+const texLicht = canvasTexture((ctx, w, h) => {
+  const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  g.addColorStop(0, 'rgba(255,224,176,0.5)');
+  g.addColorStop(0.5, 'rgba(255,224,176,0.16)');
+  g.addColorStop(1, 'rgba(255,224,176,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}, 256, 256);
+const lichtMats = [];
+function lichtinsel(x, z, breite, tiefe, op = 0.5) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(tiefe, breite),
+    new THREE.MeshBasicMaterial({ map: texLicht, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: op, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.002, z);
+  m.material.userData.op = op;
+  m.material.opacity = 0;
+  lichtMats.push(m.material);
+  building.add(m);
+}
+layout.forEach(item => lichtinsel(item.seite * (HALL.halfW - 1.5), item.z, spanOf(item.ex) + 1.4, 4.2));
+lichtinsel(0, HALL.zEnd + 2.2, 5, 9, 0.6);
+
+// Dezente Deckenstrahler; ihre Glühflächen gehen in der Auftakt-Montage an.
+const stripMeshes = [];
+LAMPEN_Z.forEach(z => {
+  [-1.6, 1.6].forEach(x => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false });
+    mat.userData.glow = PAL.glowWarm;
+    const glut = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), mat);
+    glut.rotation.x = Math.PI / 2;
+    glut.position.set(x, HALL.height - 0.01, z);
+    glut.visible = false;
+    building.add(glut);
+    stripMeshes.push(glut);
+  });
+});
+
+// Der Zeitstrahl läuft als helle grüne Linie an beiden Wänden durch alle Räume.
+const zLineStart = schwellen.length ? schwellen[0].z + 0.6 : -3.6;
+const lineClip = new THREE.Plane(new THREE.Vector3(0, 0, 1), -zLineStart);
+const lineMat = new THREE.MeshBasicMaterial({
+  color: new THREE.Color(0xb49a62),
+  toneMapped: false, fog: false, clippingPlanes: [lineClip]
+});
+{
+  const lenWall = zLineStart - HALL.zFlareA;
+  [-1, 1].forEach(s => {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, lenWall), lineMat);
+    l.position.set(s * (HALL.halfW - 0.16), LEISTE_Y, (zLineStart + HALL.zFlareA) / 2);
+    building.add(l);
+  });
+  const lenFloor = HALL.zFlareA - (HALL.zEnd + 0.25);
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, lenFloor), lineMat);
+  fl.position.set(0, 0.008, (HALL.zFlareA + HALL.zEnd + 0.25) / 2);
+  building.add(fl);
+}
+
+// ------------------------------------------------------------ Durchgänge
+// Jede Phase beginnt mit einem Durchgang. Der Titel steht darüber.
+function torTextur(p) {
+  return canvasTexture((ctx, w, h) => {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    let fs = 150;
+    const titel = (p.nr ? p.nr + '   ' : '') + (p.titel || '');
+    do { ctx.font = 'italic 500 ' + fs + 'px "EB Garamond", Georgia, serif'; fs -= 4; } while (ctx.measureText(titel).width > w - 80 && fs > 50);
+    // Leuchtschrift: weicher Schein, darüber der helle Kern
+    ctx.shadowColor = '#FFC98A'; ctx.shadowBlur = 46; ctx.fillStyle = '#FFD9A6';
+    ctx.fillText(titel, w / 2, h * 0.4); ctx.fillText(titel, w / 2, h * 0.4);
+    ctx.shadowBlur = 10; ctx.fillStyle = '#FFF7EA';
+    ctx.fillText(titel, w / 2, h * 0.4);
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    ctx.font = '400 50px "IBM Plex Mono", monospace';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '8px';
+    ctx.fillStyle = '#EAD8B6';
+    ctx.fillText(p.zeitraum || '', w / 2, h * 0.8);
+  }, 2048, 400);
+}
+const schwellenItems = [];
+schwellen.forEach(s => {
+  const hw = halfWRaum(s.z);
+  const tor = new THREE.Group();
+  tor.position.set(0, 0, s.z);
+  building.add(tor);
+  aufbauTeile.push(tor);
+  const teil = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); tor.add(m); return m; };
+  [-1, 1].forEach(sd => {
+    const b = hw - TOR_B + 0.2;
+    teil(b, HALL.height, 0.4, matWand, sd * (TOR_B + b / 2), HALL.height / 2, 0);
+    teil(b, 0.16, 0.44, matSockel, sd * (TOR_B + b / 2), 0.08, 0);
+    teil(0.02, TOR_H, 0.41, matLaibung, sd * (TOR_B + 0.011), TOR_H / 2, 0);
+  });
+  const sturzMat = matWand.clone();
+  sturzMat.map = null;
+  teil(TOR_B * 2, HALL.height - TOR_H, 0.4, sturzMat, 0, TOR_H + (HALL.height - TOR_H) / 2, 0);
+  // Messingrahmen um die Öffnung, auf beiden Seiten
+  [-1, 1].forEach(seite => {
+    teil(TOR_B * 2 + 0.06, 0.03, 0.01, matMessing, 0, TOR_H + 0.015, seite * 0.205);
+    [-1, 1].forEach(sd => teil(0.03, TOR_H, 0.01, matMessing, sd * (TOR_B + 0.015), TOR_H / 2, seite * 0.205));
+  });
+  const face = new THREE.MeshBasicMaterial({ map: torTextur(s.phase), transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+  face.userData.final = 1;
+  const titel = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 0.8), face);
+  titel.position.set(0, TOR_H + 0.62, s.z + 0.212);
+  building.add(titel);
+  const bodenMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().copy(CODEGRUEN), toneMapped: false, transparent: true, opacity: 0 });
+  bodenMat.userData.final = 1;
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(TOR_B * 2, 0.03), bodenMat);
+  boden.rotation.x = -Math.PI / 2;
+  boden.position.set(0, 0.012, s.z);
+  building.add(boden);
+  schwellenItems.push(face, bodenMat);
+});
+if (schwellen.length) {
+  const s0 = schwellen[0];
+  const tex = canvasTexture((ctx, w, h) => {
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#EADFC4';
+    ctx.font = 'italic 500 150px "EB Garamond", Georgia, serif';
+    ctx.fillText('Aus der', 40, 190);
+    ctx.fillText('Werkstatt', 40, 350);
+    ctx.fillStyle = '#B49A62';
+    ctx.fillRect(44, 410, 150, 4);
+    ctx.font = '400 46px "IBM Plex Mono", monospace';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+    ctx.fillStyle = '#A8B8AE';
+    ctx.fillText('2022 BIS 2026', 44, 500);
+    const name = (DATA.person && DATA.person.name) || '';
+    if (name) ctx.fillText(name.toUpperCase(), 44, 572);
+    // Der Zähler stimmt bei jedem Besuch neu
+    ctx.font = '400 38px "IBM Plex Mono", monospace';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillStyle = '#D9B978';
+    ctx.fillText('TAG ' + tageSeitStart() + ', SEIT CHATGPT ÖFFENTLICH IST', 44, 650);
+  }, 1024, 704);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+  mat.userData.final = 1;
+  const b = 2.1;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(b, b * 0.6875), mat);
+  m.position.set(-(TOR_B + (HALL.halfW - TOR_B) / 2) + 0.05, 2.05 - b * 0.03125, s0.z + 0.212);
+  building.add(m);
+  schwellenItems.push(mat);
+}
+
+// ------------------------------------------------------------------ Aufbau
+// Beim Eintreten steht man kurz in einer hellen, leeren Fläche. Dann wird es
+// schwarz, der Quelltext dieser Seite läuft in hellem Grün über den Schirm und
+// legt sich auf Boden und Wände. Die Wände wachsen als Gitter aus dem Boden,
+// das Licht geht an, der Code verschwindet. Übrig bleibt die grüne Linie.
+// Der Code ist echt: Es sind die Zeilen, die genau diesen Raum bauen.
+aufbauTeile.sort((p, q) => q.position.z - p.position.z);
+const wireMat = new THREE.LineBasicMaterial({ color: new THREE.Color().copy(CODEGRUEN).multiplyScalar(0.75), transparent: true, opacity: 1, fog: false });
+aufbauTeile.forEach(g => {
+  g.children.slice().forEach(ch => {
+    if (ch.geometry && ch.geometry.parameters && ch.geometry.parameters.height > 1) {
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(ch.geometry), wireMat);
+      l.position.copy(ch.position);
+      g.add(l);
+    }
+  });
+  g.scale.y = 0.0001;
+  g.visible = false;
+});
+
+// Quelltext dieser Seite einlesen (ab dem Aufbau der Szene).
+const quellZeilen = (() => {
+  const el = document.querySelector('script[type="module"]');
+  let z = ((el && el.textContent) || '').split('\n');
+  const ab = z.findIndex(l => l.indexOf('function init(DATA)') >= 0);
+  if (ab > 0) z = z.slice(ab);
+  z = z.map(l => l.replace(/\s+$/, '')).filter(l => l.trim().length > 14 && l.length < 104 && l.indexOf('_' + '_') < 0);
+  return z.length > 60 ? z : ['const building = new THREE.Group();', 'scene.add(building);'];
+})();
+const codeAb = n => quellZeilen[((n % quellZeilen.length) + quellZeilen.length) % quellZeilen.length];
+
+// Grundriss: grüne Linien am Boden, die vom Eingang nach hinten laufen.
+const planClip = new THREE.Plane(new THREE.Vector3(0, 0, 1), -HALL.zStart);
+const planMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().copy(CODEGRUEN), toneMapped: false, fog: false, transparent: true, opacity: 1, clippingPlanes: [planClip] });
+const planTeile = new THREE.Group();
+building.add(planTeile);
+function planLinie(x1, z1, x2, z2) {
+  const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.01, 0.04), planMat);
+  m.position.set((x1 + x2) / 2, 0.012, (z1 + z2) / 2);
+  m.rotation.y = -Math.atan2(dz, dx);
+  planTeile.add(m);
+}
+{
+  const a = HALL.halfW - 0.15, b = HALL.halfWWide - 0.15;
+  [-1, 1].forEach(sd => {
+    planLinie(sd * a, HALL.zStart, sd * a, HALL.zFlareA);
+    planLinie(sd * a, HALL.zFlareA, sd * b, HALL.zFlareB);
+    planLinie(sd * b, HALL.zFlareB, sd * b, HALL.zEnd);
+  });
+  planLinie(-a, HALL.zStart - 0.15, a, HALL.zStart - 0.15);
+  planLinie(-b, HALL.zEnd + 0.15, b, HALL.zEnd + 0.15);
+  schwellen.forEach(sw => { [-1, 1].forEach(sd => planLinie(sd * TOR_B, sw.z, sd * a, sw.z)); });
+}
+
+// Code als Fläche auf Boden und Wänden.
+function codeTextur(w, h, zeilenHoehe, px, start) {
+  const tex = canvasTexture((ctx, cw, ch) => {
+    ctx.font = '700 ' + px + 'px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#ffffff';
+    ctx.textBaseline = 'middle';
+    const n = Math.round(ch / zeilenHoehe);
+    for (let r = 0; r < n; r++) {
+      let k = 0, text = '';
+      while (ctx.measureText(text).width < cw + 200 && k < 12) { text += codeAb(start + r * 7 + k).trim() + '    '; k++; }
+      ctx.fillText(text, 6 - (r % 3) * 46, r * zeilenHoehe + zeilenHoehe / 2);
+    }
+  }, w, h);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+const codeZClip = new THREE.Plane(new THREE.Vector3(0, 0, 1), -HALL.zStart);
+const codeHClip = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+const codeFlaechen = [];
+{
+  const lenWand = HALL.zStart - HALL.zFlareA;
+  const zm = (HALL.zStart + HALL.zFlareA) / 2;
+  [-1, 1].forEach(sd => {
+    const tex = codeTextur(2048, 512, 512 / 14, 27, sd > 0 ? 400 : 0);
+    tex.repeat.set(lenWand / (HALL.height * 4), 1);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().copy(CODEGRUEN), transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false, clippingPlanes: [codeZClip, codeHClip] });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(lenWand, HALL.height), mat);
+    m.position.set(sd * (HALL.halfW - 0.158), HALL.height / 2, zm);
+    m.rotation.y = sd < 0 ? Math.PI / 2 : -Math.PI / 2;
+    m.visible = false;
+    building.add(m);
+    codeFlaechen.push({ m, tex, wand: true, tempo: sd * 0.05 });
+  });
+  const texB = codeTextur(1024, 512, 64, 44, 900);
+  const bb = HALL.halfW * 2 - 0.6;
+  texB.repeat.set(1, lenWand / (bb / 2));
+  const matB = new THREE.MeshBasicMaterial({ map: texB, color: new THREE.Color().copy(CODEGRUEN), transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false, clippingPlanes: [codeZClip] });
+  const mb = new THREE.Mesh(new THREE.PlaneGeometry(bb, lenWand), matB);
+  mb.rotation.x = -Math.PI / 2;
+  mb.position.set(0, 0.006, zm);
+  mb.renderOrder = 3;
+  mb.visible = false;
+  building.add(mb);
+  codeFlaechen.push({ m: mb, tex: texB, wand: false, tempo: 0 });
+}
+
+// Bauplan-Raster für den Einstieg: dünne Linien alle halbe Meter, kräftigere alle zwei Meter
+const BAUPLAN_FARBE = new THREE.Color(0xd9b978);
+function rasterTextur(w, h) {
+  const t = canvasTexture((ctx, cw, ch) => {
+    ctx.clearRect(0, 0, cw, ch);
+    for (let x = 0; x <= cw; x += 64) { const dick = (x / 64) % 4 === 0; ctx.fillStyle = dick ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.32)'; ctx.fillRect(x - (dick ? 1.5 : 0.75), 0, dick ? 3 : 1.5, ch); }
+    for (let y = 0; y <= ch; y += 64) { const dick = (y / 64) % 4 === 0; ctx.fillStyle = dick ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.32)'; ctx.fillRect(0, y - (dick ? 1.5 : 0.75), cw, dick ? 3 : 1.5); }
+  }, w, h);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+codeFlaechen.forEach(c => { c.planTex = rasterTextur(c.wand ? 2048 : 1024, 512); c.planTex.repeat.copy(c.tex.repeat); });
+
+const SCHWARZ = new THREE.Color(0x020403);
+const codeEl = document.getElementById('code');
+const vigEl = document.getElementById('vig');
+const teil01 = (k, a, b) => THREE.MathUtils.clamp((k - a) / (b - a), 0, 1);
+let codeStand = -1;
+// Kamerafahrt: Der Aufbau ist zuerst von oben zu sehen, über das ganze Gebäude
+// hinweg. Dann senkt sich der Blick in den Eingang.
+const FLUG_A = new THREE.Vector3(0, 7.2, HALL.zStart + 3.2);
+const FLUG_B = new THREE.Vector3(0, EYE, HALL.zStart - 1.6);
+const ZIEL_A = new THREE.Vector3(0, 0, HALL.zStart - 13);
+const ZIEL_B = new THREE.Vector3(0, EYE, HALL.zStart - 40);
+const flugZiel = new THREE.Vector3();
+let flugFertig = false;
+function applyFlug(kAuf) {
+  if (flugFertig) return;
+  // Vor dem Aufbau steht man auf Augenhöhe im weißen Raum. Der Wechsel nach
+  // oben passiert erst, wenn alles schwarz ist.
+  if (kAuf < 0.13) {
+    camera.position.copy(FLUG_B);
+    camera.rotation.set(0, 0, 0);
+    return;
+  }
+  const sF = easeInOut(teil01(kAuf, 0.56, 0.88));
+  const uz = 1 - Math.pow(1 - sF, 1.8);   // erst nach vorn
+  const uy = Math.pow(sF, 1.8);           // dann nach unten
+  camera.position.set(0, THREE.MathUtils.lerp(FLUG_A.y, FLUG_B.y, uy), THREE.MathUtils.lerp(FLUG_A.z, FLUG_B.z, uz));
+  flugZiel.lerpVectors(ZIEL_A, ZIEL_B, sF);
+  camera.lookAt(flugZiel);
+  if (kAuf >= 0.88) {
+    camera.position.copy(FLUG_B);
+    camera.rotation.set(0, 0, 0);
+    flugFertig = true;
+  }
+}
+function applyAufbau(kAuf) {
+  applyFlug(kAuf);
+  // Im Einstieg ist der Aufbau ein Bauplan in Messing. Grün wird er erst in der Code-Ansicht.
+  const alsCode = unlocked || EINSTIEG === 'code';
+  const alsFragment = !unlocked && EINSTIEG === 'fragmente';
+  wireMat.color.copy(alsCode ? CODEGRUEN : BAUPLAN_FARBE).multiplyScalar(alsCode ? 0.75 : 0.9);
+  planMat.color.copy(alsCode ? CODEGRUEN : BAUPLAN_FARBE);
+  // 1. Die helle Fläche wird schwarz
+  const kS = easeInOut(teil01(kAuf, 0.06, 0.13));
+  // Licht: der Raum bekommt am Ende Farbe
+  const kW = alsFragment ? stageK('farbe') : 0;
+  const kL = alsFragment ? easeInOut(teil01(kW, 0, 0.1)) : easeInOut(teil01(kAuf, 0.76, 0.99));
+  const kSpaet = alsFragment ? easeInOut(teil01(kW, 0.45, 0.95)) : kL;
+  if (kS < 1) hintergrund.lerpColors(HELL, SCHWARZ, kS); else hintergrund.lerpColors(SCHWARZ, DUNKEL, alsFragment ? easeInOut(teil01(kW, 0.05, 0.9)) : kL);
+  scene.fog.color.copy(hintergrund);
+  scene.fog.near = THREE.MathUtils.lerp(11, 26, kS);
+  scene.fog.far = THREE.MathUtils.lerp(56, flugFertig ? 120 : 190, kS);
+  if (alsFragment && kW > 0) {
+    // Die Farbwelle: Der Raum taucht vom Eingang her aus dem Dunkel auf
+    const weit = wellenWeite(kW), kEnde = easeInOut(teil01(kW, 0.8, 1));
+    scene.fog.near = THREE.MathUtils.lerp(Math.max(0.1, weit - 8), 26, kEnde);
+    scene.fog.far = THREE.MathUtils.lerp(Math.max(0.8, weit), 120, kEnde);
+  }
+  rasterMat.opacity = 1 - kS;
+  raster.visible = kS < 1;
+  ceiling.visible = kS >= 1 && camera.position.y < HALL.height - 0.3 && (!alsFragment || kW > 0);
+  if (vigEl) vigEl.style.opacity = kS;
+  hemi.intensity = HEMI_MAX * kL;
+  innenLights.forEach(l => { l.intensity = l.userData.base * kL; });
+  matMessing.opacity = kSpaet;
+  matMessing.transparent = kSpaet < 1;
+  lichtMats.forEach(m => { m.opacity = (m.userData.op || 0.5) * kSpaet; });
+
+  // 2. Quelltext auf dem Schirm
+  if (codeEl) {
+    const kT = teil01(kAuf, 0.1, 0.36);
+    const sicht = EINSTIEG === 'code' ? kS * (1 - easeInOut(teil01(kAuf, 0.29, 0.39))) : 0;   // Quelltext nur in der alten Fassung
+    codeEl.style.opacity = sicht;
+    codeEl.style.display = sicht > 0.001 ? 'block' : 'none';
+    if (sicht > 0.001) {
+      const proSpalte = Math.max(12, Math.floor((window.innerHeight - 60) / (parseFloat(getComputedStyle(codeEl).lineHeight) || 24)));
+      const stand = Math.floor(easeInOut(kT) * 460);
+      if (stand !== codeStand) {
+        codeStand = stand;
+        const sichtbar = Math.min(stand, proSpalte * 2);
+        const fs = parseFloat(getComputedStyle(codeEl).fontSize) || 15;
+        const maxZeichen = Math.max(24, Math.floor(((window.innerWidth - 76 - 46) / 2) / (fs * 0.602)) - 1);
+        const zeilen = [];
+        for (let i = stand - sichtbar; i < stand; i++) zeilen.push(codeAb(i).slice(0, maxZeichen));
+        codeEl.textContent = zeilen.join('\n');
+      }
+    }
+  }
+  // 3. Grundriss und Code auf dem Boden laufen nach hinten
+  const kPlan = EINSTIEG === 'code' ? easeInOut(teil01(kAuf, 0.27, 0.5)) : easeInOut(teil01(kAuf, 0.15, 0.48));
+  planClip.constant = -THREE.MathUtils.lerp(HALL.zStart, HALL.zEnd - 1, kPlan);
+  codeZClip.constant = -THREE.MathUtils.lerp(HALL.zStart, HALL.zFlareA - 1, easeInOut(teil01(kAuf, 0.29, 0.54)));
+  // 4. Wände wachsen als Gitter, der Code steigt mit
+  const kGitter = teil01(kAuf, 0.34, 0.72);
+  aufbauTeile.forEach((g, i) => {
+    const k = easeOut(stagger(kGitter, i, aufbauTeile.length, 0.72));
+    g.visible = k > 0;
+    g.scale.y = Math.max(0.0001, k);
+  });
+  codeHClip.constant = HALL.height * easeOut(teil01(kAuf, 0.36, 0.64));
+  // 5. Gitter, Grundriss und Code klingen aus
+  const kAus = 1 - easeInOut(teil01(kAuf, 0.88, 1));
+  wireMat.opacity = kAus;
+  planMat.opacity = kAus;
+  planTeile.visible = kAus > 0 && kAuf > 0;
+  const kCode = easeInOut(teil01(kAuf, 0.29, 0.37)) * kAus;
+  codeFlaechen.forEach(c => {
+    const karte = alsCode ? c.tex : c.planTex;
+    if (c.m.material.map !== karte) { c.m.material.map = karte; c.m.material.needsUpdate = true; }
+    c.m.material.color.copy(alsCode ? CODEGRUEN : BAUPLAN_FARBE);
+    c.m.visible = kCode > 0.001;
+    c.m.material.opacity = kCode * (alsCode ? (c.wand ? 0.9 : 0.85) : (c.wand ? 0.5 : 0.45));
+    if (c.wand && alsCode) { c.tex.offset.x = introT * c.tempo; c.tex.offset.y = -introT * 0.22; }
+  });
+  // Fassung "Fragmente": Platten statt Linien
+  fragmenteSetzen(kAuf, alsFragment);
+  if (alsFragment) {
+    wireMat.opacity = 0; planMat.opacity = 0; planTeile.visible = false;
+    // Die echten Wände stehen erst, wenn die Farbwelle losläuft. Vorher würden sie die Splitter verdecken.
+    aufbauTeile.forEach(g => { g.visible = kW > 0; if (kW > 0) g.scale.y = 1; });
+    codeFlaechen.forEach(c => { c.m.visible = false; });
+  }
+}
+// Die Montage lässt sich mit Klick oder Taste überspringen.
+function ueberspringen() {
+  if (!started || unlocked || introT < 1.2) return;
+  introT = T.unlock + 2.1;
+  applyIntro();
+  finishIntro();
+  sealMaterials();
+}
+addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') ueberspringen(); });
+renderer.domElement.addEventListener('pointerdown', ueberspringen);
+
+// ------------------------------------------------------- Exponat-Bausteine
+const stations = [];      // { ex, group, mats, haloMats, imgMats, gaze, k }
+const gazeTargets = [];   // Blick hebt hervor
+const clickables = [];    // Klick loest Aktion aus (userData.action)
+const raycaster = new THREE.Raycaster();
+raycaster.far = 42;
+
+const texLoader = new THREE.TextureLoader();
+function coverFit(tex, panelAspect) {
+  const img = tex.image;
+  if (!img || !img.width) return;
+  const ia = img.width / img.height;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  if (ia > panelAspect) {
+    tex.repeat.set(panelAspect / ia, 1);
+    tex.offset.set((1 - tex.repeat.x) / 2, 0);
+  } else {
+    tex.repeat.set(1, ia / panelAspect);
+    tex.offset.set(0, (1 - tex.repeat.y) / 2);
+  }
+}
+// Echte Datei versuchen; solange sie fehlt, bleibt der Platzhalter stehen.
+function tryLoadImage(url, panelAspect, onOk) {
+  if (!url) return;
+  texLoader.load(url, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    coverFit(tex, panelAspect);
+    gpuQueue.push(() => { renderer.initTexture(tex); onOk(tex); });
+  }, undefined, () => {
+    if (location.protocol === 'file:') {
+      console.info('[werkstatt] Platzhalter aktiv:', url, '— per file:// sind echte Bilder nicht ladbar (CORS/WebGL), bitte über einen lokalen Server öffnen.');
+    } else {
+      console.info('[werkstatt] Platzhalter aktiv (Datei fehlt):', url);
+    }
+  });
+}
+
+function newStation(ex, x, z, rotY) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  g.visible = false;
+  building.add(g);
+  const st = { ex, group: g, mats: [], haloMats: [], imgMats: [], gaze: 0, k: 0 };
+  st.setK = k => {
+    st.k = k;
+    g.visible = k > 0;
+    for (const m of st.mats) { m.opacity = (m.userData.final ?? 1) * k; }
+    for (const m of st.haloMats) { m.opacity = m.userData.maxOp * 0.72 * k; }
+  };
+  stations.push(st);
+  return st;
+}
+function fadeMat(st, mat, final = 1) {
+  mat.transparent = true;
+  mat.opacity = 0;
+  mat.userData.final = final;
+  st.mats.push(mat);
+  return mat;
+}
+
+// Gerahmtes Panel (Bild oder Screen) mit warmer Wandwaesche dahinter.
+function addPanel(st, w, h, tex, x, y, opts = {}) {
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.12, h + 0.12, 0.06),
+    matDark(opts.dunkel ? 0x171310 : PAL.rahmen, 0.65, 0.1)
+  );
+  frame.position.set(x, y, -0.05);
+  fadeMat(st, frame.material);
+  st.group.add(frame);
+
+  const haloMat = new THREE.MeshBasicMaterial({
+    map: haloTex, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false
+  });
+  haloMat.userData.maxOp = (opts.haloOp ?? 0.3) * 1.5;
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.55, h * 1.9), haloMat);
+  halo.position.set(x, y + h * 0.14, -0.012);
+  st.haloMats.push(haloMat);
+  st.group.add(halo);
+
+  const imgMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
+  fadeMat(st, imgMat);
+  const img = new THREE.Mesh(new THREE.PlaneGeometry(w, h), imgMat);
+  img.position.set(x, y, 0);
+  img.userData.st = st;
+  st.imgMats.push(imgMat);
+  st.group.add(img);
+  gazeTargets.push(img);
+  return { img, imgMat, frame };
+}
+
+// Beschriftungstafel; Hoehe folgt dem Inhalt. Liefert Unterkante fuer Chips darunter.
+function addPlate(st, ex, x, topY, plateW) {
+  const { tex, aspect } = plateTexture(ex);
+  const h = plateW / aspect;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
+  fadeMat(st, mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(plateW, h), mat);
+  mesh.position.set(x, topY - h / 2, 0.004);
+  mesh.userData.st = st;
+  st.group.add(mesh);
+  gazeTargets.push(mesh);
+  return { mesh, bottom: topY - h, h };
+}
+
+// Link-Chip; mit action wird er klickbar (Portal), sonst reine Beschriftung.
+function addChip(st, x, y, w, label, opts = {}) {
+  const tex = opts.tex || chipTexture(label, opts);
+  const h = w * (tex.image.height / tex.image.width);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
+  fadeMat(st, mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  mesh.position.set(x, y, 0.004);
+  mesh.userData.st = st;
+  st.group.add(mesh);
+  if (opts.action) {
+    mesh.userData.action = opts.action;
+    clickables.push(mesh);
+    gazeTargets.push(mesh);
+  }
+  return mesh;
+}
+
+// ===================================================== Stationen zum Anfassen
+// Vier Dinge, die im Raum selbst passieren: der Schalter (Raum als Code),
+// das Futures Wheel (wächst aus Code, Ring für Ring), die Uhr (10:10 und
+// echte Zeit) und das Tor nach 2035 am Ende des Wegs.
+const sonderTicks = [];
+function stationenTick(dt) { for (const f of sonderTicks) f(dt); }
+const GRUEN = '#35F07C', NACHT = '#07110C';
+
+// ---------------------------------------------------------------- Schalter
+// Ein Klick, und der ganze Raum fällt in den Zustand der Montage zurück:
+// Licht aus, Wände als Gitter, darauf der Quelltext. Zweiter Klick: Licht an.
+let codeZiel = 0, codeMix = 0;
+const schalterChips = [];
+function setCodeAnsicht(an) {
+  codeZiel = an ? 1 : 0;
+  schalterChips.forEach(c => { c.mesh.material.map = an ? c.texAn : c.texAus; c.mesh.material.needsUpdate = true; });
+}
+sonderTicks.push(dt => {
+  if (!unlocked) return;
+  if (codeMix === codeZiel && codeMix === 0) return;
+  if (codeMix !== codeZiel) {
+    const v = dt / 1.5;
+    codeMix = codeZiel > codeMix ? Math.min(codeZiel, codeMix + v) : Math.max(codeZiel, codeMix - v);
+  }
+  const m = easeInOut(codeMix);
+  introT += dt;
+  applyAufbau(THREE.MathUtils.lerp(1, 0.745, m));
+  stripMeshes.forEach(s2 => { s2.material.color.copy(s2.material.userData.glow).multiplyScalar(1 - m); });
+});
+function schalterBauen(x, z, rotY, y) {
+  const st = newStation({ titel: 'Schalter' }, x, z, rotY);
+  const texAus = chipTexture('Schalter', { sub: 'Klick: Raum als Code' });
+  const texAn = chipTexture('Schalter', { sub: 'Klick: Licht wieder an' });
+  const mesh = addChip(st, 0, y, 1.25, 'Schalter', {
+    tex: texAus,
+    action: {
+      hud: () => codeZiel ? 'Licht wieder an' : 'Den Raum als Code zeigen',
+      run: () => setCodeAnsicht(!codeZiel)
+    }
+  });
+  schalterChips.push({ mesh, texAus, texAn });
+  return st;
+}
+
+// ------------------------------------------------------------ Futures Wheel
+// Das Beispiel stammt aus dem Futures Wheel Explorer (EXAMPLE_WHEEL).
+// Jeder Knoten schreibt sich wie Code auf die Wand.
+const WHEEL = [
+  { id: 'c',  ring: 0, p: null, x: 480,  y: 600,  w: 440, text: 'Behörden führen KI-Assistenten flächendeckend in der Sachbearbeitung ein' },
+  { id: 'a',  ring: 1, p: 'c',  x: 290,  y: 225,  w: 400, text: 'Routineaufgaben werden automatisiert' },
+  { id: 'b',  ring: 1, p: 'c',  x: 975,  y: 600,  w: 400, text: 'Mitarbeitende brauchen neue Rollen' },
+  { id: 'd',  ring: 1, p: 'c',  x: 290,  y: 975,  w: 400, text: 'Bürger erwarten schnellere Bearbeitung' },
+  { id: 'e',  ring: 2, p: 'b',  x: 1375, y: 285,  w: 400, text: 'Weiterbildung wird zur zentralen Aufgabe' },
+  { id: 'f',  ring: 2, p: 'b',  x: 1375, y: 740,  w: 400, text: 'Widerstand in Teams wächst' },
+  { id: 'g',  ring: 3, p: 'f',  x: 1375, y: 1030, w: 400, text: 'Informelle Umgehungspraktiken entstehen' }
+];
+function wheelBauen() {
+  const W = 1600, H = 1200;
+  const wheel = { stufe: 0, a: {}, tex: null, dirty: true, blink: 0 };
+  WHEEL.forEach(n => { wheel.a[n.id] = n.ring === 0 ? 1 : 0; });
+  const byId = {}; WHEEL.forEach(n => { byId[n.id] = n; });
+  const RING = ['// Ausgangspunkt', '// Folge 1. Ordnung', '// Folge 2. Ordnung', '// Folge 3. Ordnung'];
+  function draw(ctx) {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = NACHT;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(53,240,124,0.35)'; ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '700 28px "IBM Plex Mono", monospace';
+    ctx.fillStyle = GRUEN;
+    ctx.fillText('futuresWheel.beispiel()', 46, 70);
+    // Was man hier tun kann, steht immer unten links
+    const an = '_';
+    ctx.font = '700 34px "IBM Plex Mono", monospace';
+    ctx.fillText('> ' + (wheel.stufe < 3 ? 'Klick: nächste Folgen' : 'Klick: von vorn') + an, 46, H - 44);
+    // Kanten wachsen vom Elternknoten zum Kind
+    WHEEL.forEach(n => {
+      const a = wheel.a[n.id];
+      if (!n.p || a <= 0) return;
+      const p = byId[n.p];
+      const t = Math.min(1, a * 2.2);
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = GRUEN; ctx.lineWidth = 3;
+      if (n.ring === 3) ctx.setLineDash([14, 10]);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + (n.x - p.x) * t, p.y + (n.y - p.y) * t);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    // Knoten: Rahmen erscheint, dann tippt sich der Text
+    WHEEL.forEach(n => {
+      const a = wheel.a[n.id];
+      if (a <= 0) return;
+      ctx.font = (n.ring === 0 ? '700 34px' : '400 32px') + ' "IBM Plex Mono", monospace';
+      const lines = wrapLines(ctx, n.text, n.w - 52);
+      const lh = n.ring === 0 ? 45 : 42;
+      const bh = lines.length * lh + 56;
+      const x0 = n.x - n.w / 2, y0 = n.y - bh / 2;
+      ctx.globalAlpha = Math.min(1, a * 3);
+      rr(ctx, x0, y0, n.w, bh, 10);
+      ctx.fillStyle = n.ring === 0 ? GRUEN : '#0C1D14';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = GRUEN;
+      if (n.ring === 3) ctx.setLineDash([12, 8]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const gesamt = lines.reduce((s2, l) => s2 + l.length, 0);
+      let rest = Math.floor(gesamt * Math.max(0, (a - 0.25) / 0.75));
+      ctx.fillStyle = n.ring === 0 ? NACHT : '#D6F8E2';
+      lines.forEach((ln, i) => {
+        const teil = ln.slice(0, Math.max(0, rest));
+        rest -= ln.length;
+        const cursor = (a < 1 && rest <= 0 && rest > -ln.length) ? '▮' : '';
+        ctx.fillText(teil + cursor, x0 + 26, y0 + 28 + lh * (i + 0.72));
+      });
+      ctx.font = '400 23px "IBM Plex Mono", monospace';
+      ctx.fillStyle = 'rgba(53,240,124,0.7)';
+      ctx.fillText(RING[n.ring], x0 + 4, y0 - 12);
+    });
+    ctx.globalAlpha = 1;
+  }
+  wheel.tex = canvasTexture(ctx => draw(ctx), W, H);
+  wheel.weiter = () => {
+    wheel.stufe = wheel.stufe >= 3 ? 0 : wheel.stufe + 1;
+    if (wheel.stufe === 0) WHEEL.forEach(n => { if (n.ring > 0) wheel.a[n.id] = 0; });
+    wheel.dirty = true;
+  };
+  let letzterBlink = -1;
+  sonderTicks.push(dt => {
+    let bewegt = false;
+    WHEEL.forEach(n => {
+      if (n.ring === 0 || n.ring > wheel.stufe) return;
+      // Kinder warten, bis der Elternknoten steht
+      if (wheel.a[n.id] < 1 && (wheel.a[n.p] ?? 1) >= 1) {
+        wheel.a[n.id] = Math.min(1, wheel.a[n.id] + dt / 1.1);
+        bewegt = true;
+      }
+    });
+    if (bewegt || wheel.dirty) {
+      wheel.dirty = false;
+      draw(wheel.tex.image.getContext('2d'));
+      wheel.tex.needsUpdate = true;
+    }
+  });
+  return wheel;
+}
+
+// --------------------------------------------------------------------- Uhr
+// Steht auf 10:10. Ein Klick stellt sie auf die echte Zeit.
+function uhrBauen() {
+  const S = 800;
+  const uhr = { echt: false, h: 305, m: 60, zielH: 305, zielM: 60, tex: null, dirty: true, lastMin: -1, text: '10:10' };
+  function winkelJetzt() {
+    const d = new Date();
+    return { h: ((d.getHours() % 12) + d.getMinutes() / 60) * 30, m: d.getMinutes() * 6, min: d.getMinutes(),
+      text: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') };
+  }
+  function zeiger(ctx, grad, laenge, breite, farbe) {
+    const r = (grad - 90) * Math.PI / 180;
+    ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(S / 2 - Math.cos(r) * 20, 318 - Math.sin(r) * 20);
+    ctx.lineTo(S / 2 + Math.cos(r) * laenge, 318 + Math.sin(r) * laenge);
+    ctx.stroke();
+  }
+  const CY = 318;
+  function draw(ctx) {
+    ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, S, S);
+    ctx.strokeStyle = PAL.cLine; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, S - 3, S - 3);
+    // Armband: oben und unten, leicht verjüngt
+    ctx.fillStyle = '#2B221B';
+    [[-1, CY - 190], [1, CY + 190]].forEach(b => {
+      ctx.beginPath();
+      ctx.moveTo(S / 2 - 112, b[1]); ctx.lineTo(S / 2 + 112, b[1]);
+      ctx.lineTo(S / 2 + 92, b[1] + b[0] * 150); ctx.lineTo(S / 2 - 92, b[1] + b[0] * 150);
+      ctx.closePath(); ctx.fill();
+    });
+    ctx.strokeStyle = 'rgba(244,241,233,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    [[-1, CY - 190], [1, CY + 190]].forEach(b => {
+      ctx.beginPath(); ctx.moveTo(S / 2 - 86, b[1] + b[0] * 20); ctx.lineTo(S / 2 - 74, b[1] + b[0] * 138); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(S / 2 + 86, b[1] + b[0] * 20); ctx.lineTo(S / 2 + 74, b[1] + b[0] * 138); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    // Krone
+    ctx.fillStyle = '#8F7A4C';
+    rr(ctx, S / 2 + 205, CY - 22, 34, 44, 8); ctx.fill();
+    // Gehäuse und Zifferblatt
+    ctx.fillStyle = '#B49A62';
+    ctx.beginPath(); ctx.arc(S / 2, CY, 214, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8F7A4C';
+    ctx.beginPath(); ctx.arc(S / 2, CY, 198, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(S / 2, CY, 186, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 60; i++) {
+      const r = i * 6 * Math.PI / 180, gross = i % 5 === 0;
+      ctx.strokeStyle = gross ? PAL.cInk : PAL.cLine; ctx.lineWidth = gross ? 6 : 3; ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(S / 2 + Math.sin(r) * (gross ? 150 : 162), CY - Math.cos(r) * (gross ? 150 : 162));
+      ctx.lineTo(S / 2 + Math.sin(r) * 174, CY - Math.cos(r) * 174);
+      ctx.stroke();
+    }
+    zeiger(ctx, uhr.h, 100, 13, PAL.cInk);
+    zeiger(ctx, uhr.m, 150, 8, PAL.cInk);
+    ctx.fillStyle = PAL.cAccent;
+    ctx.beginPath(); ctx.arc(S / 2, CY, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+    ctx.font = '700 54px "IBM Plex Mono", monospace';
+    ctx.fillStyle = uhr.echt ? PAL.cAccent : PAL.cInk;
+    ctx.fillText(uhr.text, S / 2, 722);
+    // Was man hier tun kann
+    ctx.font = '700 26px "IBM Plex Mono", monospace';
+    ctx.fillStyle = PAL.cAccent;
+    ctx.fillText(uhr.echt ? 'KLICK: ZURÜCK AUF 10:10' : 'KLICK: ECHTE ZEIT', S / 2, 768);
+    ctx.textAlign = 'left';
+  }
+  uhr.tex = canvasTexture(ctx => draw(ctx), S, S);
+  uhr.umschalten = () => {
+    uhr.echt = !uhr.echt;
+    if (uhr.echt) { const j = winkelJetzt(); uhr.zielH = j.h; uhr.zielM = j.m; uhr.lastMin = j.min; uhr.text = j.text; }
+    else { uhr.zielH = 305; uhr.zielM = 60; uhr.text = '10:10'; }
+    uhr.dirty = true;
+  };
+  // Zeiger laufen immer vorwärts zum Ziel
+  const vor = (von, nach) => ((nach - von) % 360 + 360) % 360;
+  let warte = 0;
+  sonderTicks.push(dt => {
+    let bewegt = false;
+    const dm = vor(uhr.m, uhr.zielM), dh = vor(uhr.h, uhr.zielH);
+    if (dm > 0.01) { uhr.m = (uhr.m + Math.min(dm, Math.max(dt * 420, dm * dt * 5))) % 360; bewegt = true; }
+    if (dh > 0.01) { uhr.h = (uhr.h + Math.min(dh, Math.max(dt * 200, dh * dt * 5))) % 360; bewegt = true; }
+    warte += dt;
+    if (uhr.echt && warte > 1) {
+      warte = 0;
+      const j = winkelJetzt();
+      if (j.min !== uhr.lastMin) { uhr.lastMin = j.min; uhr.zielH = j.h; uhr.zielM = j.m; uhr.text = j.text; uhr.dirty = true; }
+    }
+    if (bewegt || uhr.dirty) {
+      uhr.dirty = false;
+      draw(uhr.tex.image.getContext('2d'));
+      uhr.tex.needsUpdate = true;
+    }
+  });
+  return uhr;
+}
+
+// Baut eine Station mit Wheel oder Uhr. Liefert false, wenn nichts davon passt.
+const sonder = {};
+function sonderStation(st, ex, links) {
+  const med = (ex.medien || []).find(m => m.typ === 'wheel' || m.typ === 'uhr');
+  if (!med) return false;
+  let pw, ph, tex, action;
+  if (med.typ === 'wheel') {
+    const wheel = wheelBauen();
+    sonder.wheel = wheel;
+    pw = 3.0; ph = 2.25; tex = wheel.tex;
+    action = { hud: () => wheel.stufe < 3 ? 'Nächste Folgen zeigen' : 'Von vorn', run: () => wheel.weiter() };
+  } else {
+    const uhr = uhrBauen();
+    sonder.uhr = uhr;
+    pw = 1.25; ph = 1.25; tex = uhr.tex;
+    action = { hud: () => uhr.echt ? 'Zurück auf 10:10' : 'Echte Zeit anzeigen', run: () => uhr.umschalten() };
+  }
+  const total = pw + ABSTAND + PLATE_W;
+  const panelX = -total / 2 + pw / 2;
+  const plateX = panelX + pw / 2 + ABSTAND + PLATE_W / 2;
+  const p = addPanel(st, pw, ph, tex, panelX, 2.0, { haloOp: med.typ === 'wheel' ? 0.3 : 0.22, dunkel: med.typ === 'wheel' });
+  p.img.userData.action = action;
+  clickables.push(p.img);
+  const plate = addPlate(st, ex, plateX, med.typ === 'wheel' ? 2.62 : 2.5, PLATE_W);
+  let cy = plate.bottom - 0.22;
+  for (const l of links) {
+    addChip(st, plateX, cy, CHIP_W, l.label, {
+      extern: true, leer: !l.url, sub: l.url ? 'öffnet extern' : 'Link folgt', action: linkAction(l.url, l.label)
+    });
+    cy -= 0.4;
+  }
+  return true;
+}
+
+// ------------------------------------------------------------ Tor nach 2035
+// Am Ende des Wegs steht ein leuchtendes Tor. Wer hindurchgeht, steht in der
+// Straße von 2035 (Eine Straße. Vier Zukünfte.). Von dort führt Z oder der
+// Zurück-Knopf wieder vor das Tor.
+let torX = null, torUrl = '', torLaeuft = false, torZurueck = false;
+function torBauen(x, url) {
+  torX = x; torUrl = url;
+  const st = newStation({ titel: 'Tor 2035' }, x, HALL.zEnd + 0.2, 0);
+  const bw = 1.9, bh = 3.0;
+  const tex = canvasTexture((ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, h, 0, 0);
+    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.55, '#E9FFF1'); g.addColorStop(1, '#9CF5BE');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.font = '400 20px "IBM Plex Mono", monospace';
+    ctx.fillStyle = 'rgba(19,112,92,0.20)';
+    for (let i = 0; i < 34; i++) ctx.fillText(codeAb(i * 7 + 3).slice(0, 44), 14, 30 + i * 28);
+    // Was man hier tun kann, steht auf Augenhöhe im Tor
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#0E5D4C';
+    ctx.font = '700 40px "IBM Plex Mono", monospace';
+    ctx.fillText('DURCHGEHEN', w / 2, 440);
+    ctx.font = '400 23px "IBM Plex Mono", monospace';
+    ctx.fillText('INS JAHR 2035', w / 2, 482);
+    ctx.textAlign = 'left';
+  }, 512, 960);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false });
+  fadeMat(st, mat);
+  const tor = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
+  tor.position.set(0, bh / 2, 0.006);
+  tor.userData.st = st;
+  tor.userData.action = { hud: () => 'Durchgehen: ins Jahr 2035', run: () => torStart() };
+  st.group.add(tor);
+  clickables.push(tor); gazeTargets.push(tor);
+  // Messingrahmen
+  [[-bw / 2 - 0.03, bh / 2, 0.06, bh + 0.06], [bw / 2 + 0.03, bh / 2, 0.06, bh + 0.06], [0, bh + 0.03, bw + 0.12, 0.06]].forEach(r => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(r[2], r[3], 0.05), matDark(PAL.rahmen, 0.5, 0.3));
+    m.position.set(r[0], r[1], 0.0);
+    fadeMat(st, m.material);
+    st.group.add(m);
+  });
+  const j = schriftTexture('2035', { font: '700 120px "IBM Plex Sans", sans-serif', ls: 6, h: 190 });
+  const jw = 1.5;
+  const jMat = new THREE.MeshBasicMaterial({ map: j.tex, transparent: true, opacity: 0, toneMapped: false });
+  fadeMat(st, jMat, 0.95);
+  const jahr = new THREE.Mesh(new THREE.PlaneGeometry(jw, jw / j.aspect), jMat);
+  jahr.position.set(0, bh + 0.3, 0.01);
+  st.group.add(jahr);
+  const weiss = document.createElement('div');
+  weiss.id = 'torweiss';
+  weiss.style.cssText = 'position:fixed;inset:0;z-index:35;background:#F4FFF8;opacity:0;pointer-events:none;transition:opacity .9s ease;';
+  document.body.appendChild(weiss);
+  // Das Stück hinter dem Tor bekommt sein Schild direkt daneben
+  const exTor = (DATA.exponate || []).find(e => e.ort === 'tor');
+  if (exTor) addPlate(st, exTor, bw / 2 + 0.2 + PLATE_W / 2, 2.95, PLATE_W);
+  sonder.tor = { start: () => torStart(), weiss };
+  return st;
+}
+function torStart() {
+  if (torLaeuft || !torUrl) return;
+  torLaeuft = true;
+  const weiss = document.getElementById('torweiss');
+  if (weiss) weiss.style.opacity = 1;
+  setTimeout(() => {
+    try { history.replaceState(null, '', location.pathname + '#tor'); } catch (e) {}
+    if (window.__torTest) { window.__torTest(torUrl); return; }
+    location.href = torUrl;
+  }, 950);
+}
+sonderTicks.push(dt => {
+  if (torX === null) return;
+  // Zurück aus 2035: ohne Startschirm und ohne Montage direkt vor das Tor.
+  // Die Maus fängt der Browser erst nach einem Klick wieder ein, deshalb
+  // steht dort "Klicken zum Fortsetzen".
+  if (!torZurueck && !started && texturesReady && location.hash === '#tor') {
+    started = true;
+    document.getElementById('start').style.display = 'none';
+    document.getElementById('fader').style.opacity = 0;
+    everLocked = true; paused = true; resume.style.display = 'flex';
+  }
+  if (!torZurueck && started && location.hash === '#tor') {
+    torZurueck = true;
+    introT = T.unlock + 2.1;
+    applyIntro();
+    finishIntro();
+    sealMaterials();
+    camera.position.set(torX, EYE, HALL.zEnd + 3.4);
+    camera.rotation.set(0, Math.PI, 0);
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+  if (!unlocked || torLaeuft || paused) return;
+  const dz = camera.position.z - HALL.zEnd;
+  if (Math.abs(camera.position.x - torX) < 0.85 && dz < 1.25) torStart();
+});
+// Kommt man über den Zurück-Knopf wieder, darf der Weißschleier nicht stehen bleiben
+addEventListener('pageshow', () => {
+  const weiss = document.getElementById('torweiss');
+  if (weiss) weiss.style.opacity = 0;
+  // Stand man beim Verlassen im Tor, steht man jetzt wieder davor
+  if (torLaeuft && torX !== null) { camera.position.set(torX, EYE, HALL.zEnd + 3.4); camera.rotation.set(0, Math.PI, 0); }
+  torLaeuft = false;
+});
+
+// ------------------------------------------------------------------ Kino
+// Filme laufen auf den Schirmen im Raum. Solange einer läuft, wird das
+// Raumlicht dunkler. Der Ton wird mit dem Abstand leiser, und wer weit
+// weggeht, hält den Film an. Es läuft immer nur ein Film.
+const videoSchirme = [];
+let kino = 0;
+const kinoPos = new THREE.Vector3();
+function posterMitHinweis(tex) {
+  const im = tex && tex.image;
+  if (!im) return tex;
+  return canvasTexture((ctx, w, h) => {
+    ctx.drawImage(im, 0, 0, w, h);
+    const g = ctx.createLinearGradient(0, h * 0.55, 0, h);
+    g.addColorStop(0, 'rgba(7,17,12,0)'); g.addColorStop(1, 'rgba(7,17,12,0.92)');
+    ctx.fillStyle = g; ctx.fillRect(0, h * 0.55, w, h * 0.45);
+    ctx.fillStyle = 'rgba(7,17,12,0.55)';
+    ctx.beginPath(); ctx.arc(w / 2, h / 2 - 20, 74, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#F4F1E9'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.fillStyle = '#F4F1E9';
+    ctx.beginPath(); ctx.moveTo(w / 2 - 22, h / 2 - 56); ctx.lineTo(w / 2 + 38, h / 2 - 20); ctx.lineTo(w / 2 - 22, h / 2 + 16); ctx.closePath(); ctx.fill();
+    // Was man hier tun kann
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = GRUEN; ctx.font = '700 34px "IBM Plex Mono", monospace';
+    ctx.fillText('> Klick: Film abspielen, mit Ton_', 48, h - 46);
+  }, 1280, 720);
+}
+function kinoStopp() {
+  videoSchirme.forEach(vs => { if (vs.playing) { vs.el.pause(); vs.playing = false; } });
+}
+sonderTicks.push(dt => {
+  let laeuft = false;
+  for (const vs of videoSchirme) {
+    // Wer sich dem Schirm nähert, bekommt den Film schon geladen. Dann startet er ohne Stocken.
+    if (vs.el && !vs.vorgeladen && unlocked) {
+      vs.img.getWorldPosition(kinoPos);
+      if (kinoPos.distanceTo(camera.position) < 16) { vs.vorgeladen = true; vs.el.preload = 'auto'; }
+    }
+    if (!vs.playing) continue;
+    laeuft = true;
+    vs.img.getWorldPosition(kinoPos);
+    const d = kinoPos.distanceTo(camera.position);
+    vs.el.volume = THREE.MathUtils.clamp(1 - (d - 6) / 12, 0, 1);
+    if (d > 20) { vs.el.pause(); vs.playing = false; }
+  }
+  // Während ein Film läuft, fällt der Lichtschein weg. Die Rechenzeit gehört dann dem Film.
+  bloom.enabled = STUFEN[adaptStep].bloom && !laeuft;
+  const ziel = laeuft ? 1 : 0;
+  if (kino === 0 && ziel === 0) return;
+  if (kino !== ziel) kino = ziel > kino ? Math.min(1, kino + dt / 1.2) : Math.max(0, kino - dt / 1.2);
+  if (!unlocked || codeMix > 0 || aussenAktiv) return;
+  const f = 1 - 0.65 * easeInOut(kino);
+  hemi.intensity = HEMI_MAX * f;
+  innenLights.forEach(l => { l.intensity = l.userData.base * f; });
+});
+sonder.kino = { schirme: () => videoSchirme.map(v => ({ label: v.label, mode: v.mode, playing: v.playing, zeit: v.el ? v.el.currentTime : -1, laut: v.el ? v.el.volume : -1 })), stand: () => kino, stopp: () => kinoStopp() };
+
+// ------------------------------------------------------- Raum verlassen
+// Im letzten Raum hängt ein Bildschirm mit dem Grundriss. Hinter einem
+// Terminal liegt ein geführter Flug: Der Raum wird zu Code, die Kamera steigt
+// durch die Decke, fliegt einmal um das ganze Haus und kehrt an den
+// Ausgangspunkt zurück. Leertaste oder Klick bricht den Flug ab.
+let aussenAktiv = false;
+const aussen = { t: 0, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), pos: null, ziel: null, zeiten: [], dauer: 0 };
+const aussenBlick = new THREE.Vector3(), aussenQ = new THREE.Quaternion();
+const ebeneEl = document.createElement('div');
+ebeneEl.id = 'ebene';
+ebeneEl.style.cssText = 'position:fixed;left:22px;top:18px;z-index:12;font:700 13px/1.9 "IBM Plex Mono",monospace;letter-spacing:.14em;color:#35F07C;opacity:0;transition:opacity .8s ease;pointer-events:none;text-shadow:0 0 12px rgba(53,240,124,.5);';
+ebeneEl.innerHTML = '<div>raum.verlassen()</div><div style="font-weight:400;opacity:.75">LEERTASTE: ZURÜCK IN DEN RAUM</div>';
+document.body.appendChild(ebeneEl);
+function aussenStart() {
+  if (!unlocked || aussenAktiv) return;
+  const p0 = aussen.p0.copy(camera.position);
+  aussen.q0.copy(camera.quaternion);
+  const f = camera.getWorldDirection(new THREE.Vector3());
+  const zs = HALL.zStart, zm = (HALL.zStart + HALL.zEnd) / 2;
+  const zA = Math.min(p0.z + 14, zm - 6);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const nah = p0.clone().addScaledVector(f, 6);
+  // Wegpunkte: [Dauer bis hierher, Kamera, Blickziel]
+  const zE = HALL.zEnd;
+  const weg = [
+    [0.0, p0.clone(), nah.clone()],
+    [1.5, V(p0.x * 0.6, 6, p0.z + 1.5), V(0, 1.5, p0.z + 8)],
+    [1.3, V(6.5, 13, zA), V(0, 1, zA + 16)],
+    [1.9, V(7.5, 15, zm), V(0, 1, zm + 18)],
+    [1.9, V(6.5, 14, zs - 8), V(0, 1, zs - 4)],
+    [1.8, V(9, 15, zs + 6), V(0, 1, zs - 10)],
+    [2.1, V(0, 18, zs + 18), V(0, 1, zs - 22)],          // der ganze Zeitstrahl von vorn
+    [2.1, V(-9, 15, zs + 6), V(0, 1, zs - 14)],
+    [1.8, V(-6.5, 14, zs - 8), V(0, 1, zs - 26)],
+    [2.0, V(-7.5, 15, zm), V(0, 1, zm - 20)],
+    [2.1, V(-8, 13, zE + 12), V(0, 2, zE - 12)],         // auf das Ungebaute zu
+    [1.9, V(-6, 9, zE - 7), V(0, 3, zE - 28)],           // hinein in die losen Splitter
+    [2.2, V(0, 10.5, zE - 12), V(16, 3, zE - 14)],       // wenden
+    [2.2, V(3, 11, zE - 11), V(0, 2, zE + 6)],           // Blick zurück auf das Gebaute
+    [1.9, V(p0.x * 0.6, 6, p0.z - 0.5), V(p0.x - 2, 1.6, p0.z + 1.5)],
+    [1.5, p0.clone(), nah.clone()]
+  ];
+  aussen.pos = new THREE.CatmullRomCurve3(weg.map(w => w[1]), false, 'catmullrom', 0.5);
+  aussen.ziel = new THREE.CatmullRomCurve3(weg.map(w => w[2]), false, 'catmullrom', 0.5);
+  aussen.zeiten = []; let sum = 0;
+  weg.forEach(w => { sum += w[0]; aussen.zeiten.push(sum); });
+  aussen.dauer = sum; aussen.t = 0;
+  kinoStopp();
+  aussenAktiv = true;
+  vel.x = 0; vel.z = 0;
+  for (const k in keys) keys[k] = false;
+  setCodeAnsicht(true);
+  ebeneEl.style.opacity = 1;
+  document.getElementById('aim').style.display = 'none';
+  // Der Zielhinweis in der Bildmitte ruht während des Flugs
+  actionEl.style.opacity = 0; aimEl.classList.remove('on'); lastHud = '\u0000';
+}
+function aussenEnde() {
+  if (!aussenAktiv) return;
+  aussenAktiv = false;
+  camera.position.copy(aussen.p0);
+  camera.quaternion.copy(aussen.q0);
+  vel.x = 0; vel.z = 0;
+  setCodeAnsicht(false);
+  ebeneEl.style.opacity = 0;
+  document.getElementById('aim').style.display = 'block';
+}
+sonderTicks.push(dt => {
+  if (!aussenAktiv) return;
+  aussen.t += dt;
+  if (aussen.t >= aussen.dauer) { aussenEnde(); return; }
+  const z = aussen.zeiten, n = z.length - 1;
+  let i = 0;
+  while (i < n - 1 && aussen.t > z[i + 1]) i++;
+  let k = (aussen.t - z[i]) / (z[i + 1] - z[i]);
+  if (i === 0) k = k * k;                       // sanft abheben
+  if (i === n - 1) k = 1 - (1 - k) * (1 - k);   // sanft aufsetzen
+  const u = (i + k) / n;
+  aussen.pos.getPoint(u, camera.position);
+  aussen.ziel.getPoint(u, aussenBlick);
+  camera.lookAt(aussenBlick);
+  // Am Anfang und am Ende gleitet der Blick aus der eigenen Richtung heraus und wieder hinein
+  if (i === 0) { aussenQ.copy(camera.quaternion); camera.quaternion.copy(aussen.q0).slerp(aussenQ, Math.min(1, k * 1.6)); }
+  if (i === n - 1) camera.quaternion.slerp(aussen.q0, k * k);
+  scene.fog.far = 240;
+});
+addEventListener('keydown', e => { if (aussenAktiv && aussen.t > 0.6 && (e.code === 'Space' || e.code === 'Enter')) aussenEnde(); });
+renderer.domElement.addEventListener('pointerdown', () => { if (aussenAktiv && aussen.t > 0.6) aussenEnde(); });
+function ebeneBauen(x, z, rotY) {
+  const st = newStation({ titel: 'Raum verlassen' }, x, z, rotY);
+  const tex = canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = NACHT; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(53,240,124,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.fillStyle = GRUEN; ctx.font = '700 40px "IBM Plex Mono", monospace';
+    ctx.fillText('raum.verlassen()', 70, 110);
+    ctx.fillStyle = 'rgba(53,240,124,0.35)'; ctx.fillRect(70, 140, w - 140, 2);
+    // Grundriss von oben: Eingang links, letzter Raum rechts
+    const L = HALL.zStart - HALL.zEnd, sx = (w - 200) / L, sy = sx * 2.4;
+    const X = zz => 100 + (HALL.zStart - zz) * sx, Y = xx => 400 + xx * sy;
+    ctx.strokeStyle = GRUEN; ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(X(HALL.zStart), Y(-HALL.halfW)); ctx.lineTo(X(HALL.zFlareA), Y(-HALL.halfW));
+    ctx.lineTo(X(HALL.zFlareB), Y(-HALL.halfWWide)); ctx.lineTo(X(HALL.zEnd), Y(-HALL.halfWWide));
+    ctx.lineTo(X(HALL.zEnd), Y(HALL.halfWWide)); ctx.lineTo(X(HALL.zFlareB), Y(HALL.halfWWide));
+    ctx.lineTo(X(HALL.zFlareA), Y(HALL.halfW)); ctx.lineTo(X(HALL.zStart), Y(HALL.halfW));
+    ctx.closePath(); ctx.stroke();
+    ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+    schwellen.forEach(sw => { ctx.beginPath(); ctx.moveTo(X(sw.z), Y(-HALL.halfW)); ctx.lineTo(X(sw.z), Y(HALL.halfW)); ctx.stroke(); });
+    ctx.setLineDash([]);
+    // Standort des Bildschirms
+    ctx.fillStyle = GRUEN;
+    ctx.beginPath(); ctx.arc(X(z), Y(x) + (x < 0 ? 14 : -14), 9, 0, Math.PI * 2); ctx.fill();
+    // Was man hier tun kann
+    ctx.font = '700 32px "IBM Plex Mono", monospace';
+    ctx.fillText('> Klick: Raum von außen ansehen_', 70, h - 80);
+  }, 1280, 800);
+  const p = addPanel(st, 2.3, 2.3 * 800 / 1280, tex, 0, 1.95, { haloOp: 0.3, dunkel: true });
+  p.img.userData.action = { hud: () => ebeneFrei ? 'Raum von außen ansehen' : 'Terminal öffnen', run: () => { if (ebeneFrei) aussenStart(); else terminalAuf(); } };
+  clickables.push(p.img);
+  sonder.ebene = { tiefer: () => aussenStart(), aktiv: () => aussenAktiv, zeit: () => aussen.t, dauer: () => aussen.dauer, setzen: t => { aussen.t = t; }, terminal: () => terminalAuf(), pruefen: v => terminalPruefen(v), frei: () => ebeneFrei, offen: () => terminalOffen };
+  return st;
+}
+
+// ------------------------------------------------------- Prompt-Terminal
+// Vor einem Bild hängt ein Terminal. Ein Klick tippt den Prompt und gibt
+// danach das Bild frei, das mit demselben Prompt später entstanden ist.
+function promptTerminal(st, cfg, x, y, w, h) {
+  const W = 1024, H = 768;
+  const t = { phase: 0, zeit: 0, n: 0, blink: 0, an: true, dirty: false };
+  function draw(ctx) {
+    ctx.fillStyle = NACHT; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(53,240,124,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    ctx.fillStyle = GRUEN; ctx.font = '700 34px "IBM Plex Mono", monospace';
+    ctx.fillText('prompt.wiederholen()', 64, 110);
+    ctx.fillStyle = 'rgba(53,240,124,0.35)'; ctx.fillRect(64, 138, W - 128, 2);
+    ctx.fillStyle = '#E9F7EE'; ctx.font = '400 36px "IBM Plex Mono", monospace';
+    const text = cfg.prompt.slice(0, t.n);
+    const zeilen = wrapLines(ctx, '> ' + text, W - 150);
+    zeilen.forEach((z, i) => ctx.fillText(z + (i === zeilen.length - 1 && t.an && t.phase < 2 ? '▮' : ''), 64, 236 + i * 54));
+    if (t.phase >= 2) {
+      ctx.fillStyle = GRUEN; ctx.font = '400 30px "IBM Plex Mono", monospace';
+      ctx.fillText('// Ergebnis vom ' + cfg.stand, 64, 236 + zeilen.length * 54 + 40);
+    }
+    if (t.phase === 0) {
+      // Was man hier tun kann
+      ctx.fillStyle = GRUEN; ctx.font = '700 30px "IBM Plex Mono", monospace';
+      ctx.fillText('> Klick: Terminal öffnen_', 64, H - 70);
+    }
+  }
+  const tex = canvasTexture(ctx => draw(ctx), W, H);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
+  fadeMat(st, mat, 0.999);
+  const schirm = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  schirm.position.set(x, y, 0.008);
+  schirm.userData.st = st;
+  schirm.userData.action = { hud: () => 'Terminal öffnen', run: () => { if (t.phase === 0) promptAuf(cfg, () => { t.n = cfg.prompt.length; t.phase = 2; t.zeit = 0; t.dirty = true; }); } };
+  st.group.add(schirm);
+  clickables.push(schirm);
+  sonderTicks.push(dt => {
+    if (t.phase === 4) return;
+    if (t.phase === 1) {
+      t.zeit += dt;
+      const n = Math.min(cfg.prompt.length, Math.floor(t.zeit * 20));
+      if (n !== t.n) { t.n = n; t.dirty = true; }
+      if (n === cfg.prompt.length && t.zeit > cfg.prompt.length / 20 + 0.35) { t.phase = 2; t.zeit = 0; t.dirty = true; }
+    } else if (t.phase === 2) {
+      t.zeit += dt;
+      if (t.zeit > 1.1) { t.phase = 3; t.zeit = 0; }
+    } else if (t.phase === 3) {
+      t.zeit += dt;
+      const k = Math.min(1, t.zeit / 0.9);
+      mat.userData.final = 0.999 * (1 - k);
+      mat.opacity = mat.userData.final * (st.k ?? 1);
+      if (k === 1) {
+        t.phase = 4; mat.userData.final = 0; schirm.visible = false;
+        const i = clickables.indexOf(schirm); if (i >= 0) clickables.splice(i, 1);
+      }
+    }
+    if (t.dirty) { t.dirty = false; draw(tex.image.getContext('2d')); tex.needsUpdate = true; }
+  });
+  sonder.prompt = { start: () => schirm.userData.action.run(), phase: () => t.phase, offen: () => promptOffen, enter: () => promptEnter() };
+}
+
+// ------------------------------------------------------------- Terminal
+// Der Flug nach draußen ist verschlossen. Das Terminal stellt eine Frage, deren
+// Antwort im ersten Raum an der Uhr hängt. Nach zwei Fehlversuchen sagt es,
+// wo die Antwort zu finden ist. Einmal geöffnet, bleibt der Zugang frei.
+let ebeneFrei = false, terminalOffen = false, terminalFehler = 0, terminalHaken = false;
+const SCHLUESSEL = '1010';
+const termEl = document.createElement('div');
+termEl.id = 'terminal';
+termEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(3,8,5,.82);font-family:"IBM Plex Mono",monospace;color:#35F07C;';
+termEl.innerHTML = '<div style="width:min(560px,86vw);border:1px solid #35F07C;background:#07110C;padding:30px 32px 24px;box-shadow:0 0 44px rgba(53,240,124,.22)">'
+  + '<div style="font-weight:700;letter-spacing:.14em;font-size:15px">raum.verlassen()</div>'
+  + '<div style="opacity:.5;margin:6px 0 20px;overflow:hidden;white-space:nowrap">────────────────────────────────────────────</div>'
+  + '<div style="color:#E9F7EE;font-size:16px;line-height:1.5;margin-bottom:20px">Welche Uhrzeit malten 2023 alle Bildmodelle?</div>'
+  + '<label style="display:flex;align-items:center;gap:12px;font-size:15px">Schlüssel:'
+  + '<input id="termKey" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" aria-label="Schlüssel" '
+  + 'style="flex:1;background:transparent;border:0;border-bottom:1px solid #35F07C;color:#35F07C;font:700 20px \'IBM Plex Mono\',monospace;letter-spacing:.2em;padding:4px 2px;outline:none"></label>'
+  + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:24px">'
+  + '<button id="termOk" type="button" style="background:transparent;border:1px solid #35F07C;color:#35F07C;font:700 14px \'IBM Plex Mono\',monospace;letter-spacing:.14em;padding:9px 16px;cursor:pointer">[ ENTER ]</button>'
+  + '<span style="opacity:.55;font-size:12px;letter-spacing:.1em">ESC SCHLIESST</span></div>'
+  + '<div id="termStatus" aria-live="polite" style="min-height:22px;margin-top:16px;font-size:14px"></div></div>';
+document.body.appendChild(termEl);
+const termKey = termEl.querySelector('#termKey'), termStatus = termEl.querySelector('#termStatus');
+function dialogHaken() {
+  if (terminalHaken) return;
+  terminalHaken = true;
+  // Der eigene Dialog ersetzt in diesem Moment den Hinweis "Klicken zum Fortsetzen"
+  controls.addEventListener('unlock', () => { if (terminalOffen || lesenOffen || promptOffen) resume.style.display = 'none'; });
+}
+function terminalAuf() {
+  if (!unlocked || terminalOffen || lesenOffen) return;
+  terminalOffen = true;
+  dialogHaken();
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  try { if (controls.isLocked) controls.unlock(); } catch (e) {}
+  termKey.value = ''; termStatus.textContent = ''; termStatus.style.color = '#35F07C';
+  termEl.style.display = 'grid';
+  setTimeout(() => termKey.focus(), 60);
+}
+function terminalZu(weiter) {
+  terminalOffen = false;
+  termEl.style.display = 'none';
+  if (noLockMode) { paused = false; return; }
+  if (weiter) { paused = false; try { controls.lock(); } catch (e) {} }
+  else { paused = true; resume.style.display = 'flex'; }
+}
+function terminalPruefen(wert) {
+  const v = String(wert == null ? termKey.value : wert).replace(/\D/g, '');
+  if (v === SCHLUESSEL) {
+    ebeneFrei = true;
+    termStatus.style.color = '#35F07C';
+    termStatus.textContent = 'Zugang frei.';
+    setTimeout(() => { terminalZu(true); aussenStart(); }, 650);
+    return true;
+  }
+  terminalFehler += 1;
+  termStatus.style.color = '#FFB37A';
+  termStatus.textContent = 'Falscher Schlüssel. Die Antwort hängt in Raum 1 an der Uhr.';
+  termKey.select();
+  return false;
+}
+termKey.addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { e.preventDefault(); terminalPruefen(); }
+  else if (e.key === 'Escape') { e.preventDefault(); terminalZu(false); }
+});
+termKey.addEventListener('keyup', e => e.stopPropagation());
+termEl.querySelector('#termOk').addEventListener('click', () => terminalPruefen());
+termEl.addEventListener('pointerdown', e => e.stopPropagation());
+addEventListener('keydown', e => { if (terminalOffen && e.key === 'Escape') terminalZu(false); });
+
+// ------------------------------------------------------ Prompt-Dialog
+// Das Terminal am Lachs: Der Prompt tippt sich ein, Enter zeigt das Bild,
+// das mit demselben Prompt später entstanden ist.
+let promptOffen = false, promptFertig = null, promptTimer = null, promptBereit = false;
+const promptEl = document.createElement('div');
+promptEl.id = 'promptdialog';
+promptEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(3,8,5,.82);font-family:"IBM Plex Mono",monospace;color:#35F07C;';
+promptEl.innerHTML = '<div style="width:min(640px,88vw);border:1px solid #35F07C;background:#07110C;padding:30px 32px 24px;box-shadow:0 0 44px rgba(53,240,124,.22)">'
+  + '<div style="font-weight:700;letter-spacing:.14em;font-size:15px">prompt.wiederholen()</div>'
+  + '<div style="opacity:.5;margin:6px 0 20px;overflow:hidden;white-space:nowrap">────────────────────────────────────────────────────</div>'
+  + '<div id="promptZeile" style="color:#E9F7EE;font-size:18px;line-height:1.5;min-height:54px"></div>'
+  + '<div id="promptStatus" style="min-height:24px;margin-top:8px;font-size:14px"></div>'
+  + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:22px">'
+  + '<button id="promptOk" type="button" style="background:transparent;border:1px solid #35F07C;color:#35F07C;font:700 14px \'IBM Plex Mono\',monospace;letter-spacing:.14em;padding:9px 16px;cursor:pointer">[ ENTER ]</button>'
+  + '<span style="opacity:.55;font-size:12px;letter-spacing:.1em">ESC SCHLIESST</span></div></div>';
+document.body.appendChild(promptEl);
+const promptZeile = promptEl.querySelector('#promptZeile'), promptStatus = promptEl.querySelector('#promptStatus');
+let promptCfg = null;
+function promptAuf(cfg, fertig) {
+  if (!unlocked || promptOffen || terminalOffen || lesenOffen) return;
+  promptOffen = true; promptFertig = fertig; promptCfg = cfg; promptBereit = false;
+  dialogHaken();
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  try { if (controls.isLocked) controls.unlock(); } catch (e) {}
+  promptStatus.textContent = '';
+  promptZeile.textContent = '> ▮';
+  promptEl.style.display = 'grid';
+  let n = 0;
+  clearInterval(promptTimer);
+  promptTimer = setInterval(() => {
+    n += 1;
+    promptZeile.textContent = '> ' + cfg.prompt.slice(0, n) + '▮';
+    if (n >= cfg.prompt.length) {
+      clearInterval(promptTimer);
+      promptBereit = true;
+      promptStatus.textContent = 'Enter zeigt das Ergebnis vom ' + cfg.stand + '.';
+    }
+  }, 45);
+}
+function promptZu(weiter) {
+  if (!promptOffen) return;
+  promptOffen = false;
+  clearInterval(promptTimer);
+  promptEl.style.display = 'none';
+  if (noLockMode) { paused = false; return; }
+  if (weiter) { paused = false; try { controls.lock(); } catch (e) {} }
+  else { paused = true; resume.style.display = 'flex'; }
+}
+function promptEnter() {
+  if (!promptOffen) return;
+  if (!promptBereit) {            // Tippen überspringen
+    clearInterval(promptTimer);
+    promptZeile.textContent = '> ' + promptCfg.prompt + '▮';
+    promptBereit = true;
+    promptStatus.textContent = 'Enter zeigt das Ergebnis vom ' + promptCfg.stand + '.';
+    return;
+  }
+  const f = promptFertig; promptFertig = null;
+  promptZu(true);
+  if (f) f();
+}
+promptEl.querySelector('#promptOk').addEventListener('click', () => promptEnter());
+['pointerdown', 'pointerup', 'pointermove', 'wheel', 'click'].forEach(n => promptEl.addEventListener(n, e => e.stopPropagation()));
+addEventListener('keydown', e => {
+  if (!promptOffen) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); promptEnter(); }
+  else if (e.key === 'Escape') promptZu(false);
+}, true);
+
+// ------------------------------------------------------------ Leseseite
+// Ein Knopf an einer Station kann einen Text über dem Raum öffnen
+// (zum Beispiel das Vorwort am Buch). Esc oder der Knopf schließt ihn.
+let lesenOffen = false;
+const leseEl = document.createElement('div');
+leseEl.id = 'lesen';
+leseEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(3,8,5,.8);';
+leseEl.innerHTML = '<div style="position:relative;width:min(720px,90vw);max-height:86vh;display:flex;flex-direction:column;background:#F4F1E9;color:#1D1A15;box-shadow:0 30px 90px rgba(0,0,0,.55)">'
+  + '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid #E0DACD;font:700 11px \'IBM Plex Mono\',monospace;letter-spacing:.1em;text-transform:uppercase;color:#6B655B">'
+  + '<span id="leseAus"></span><button id="leseZu" type="button" style="background:transparent;border:1px solid #1D1A15;color:#1D1A15;font:700 11px \'IBM Plex Mono\',monospace;letter-spacing:.1em;padding:7px 12px;cursor:pointer;white-space:nowrap">ESC · SCHLIESSEN</button></div>'
+  + '<div id="leseText" tabindex="0" style="overflow-y:auto;padding:34px 44px 40px;font:400 18px/1.65 \'IBM Plex Sans\',system-ui,sans-serif;outline:none"></div></div>';
+document.body.appendChild(leseEl);
+const leseText = leseEl.querySelector('#leseText');
+function leseAuf(l) {
+  if (!unlocked || lesenOffen || terminalOffen) return;
+  lesenOffen = true;
+  dialogHaken();
+  paused = true;
+  for (const k in keys) keys[k] = false;
+  try { if (controls.isLocked) controls.unlock(); } catch (e) {}
+  leseEl.querySelector('#leseAus').textContent = l.lesen.aus || '';
+  leseText.textContent = '';
+  const h = document.createElement('h2');
+  h.textContent = l.lesen.titel || l.label;
+  h.style.cssText = 'font:700 40px/1.05 "IBM Plex Sans",system-ui,sans-serif;letter-spacing:-0.022em;margin:0 0 26px';
+  leseText.appendChild(h);
+  for (const a of l.lesen.absaetze || []) {
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:0 0 18px;white-space:pre-line';
+    p.textContent = a;
+    leseText.appendChild(p);
+  }
+  if (l.lesen.signatur) {
+    const p = document.createElement('p');
+    p.style.cssText = 'margin:30px 0 0;white-space:pre-line;color:#6B655B';
+    p.textContent = l.lesen.signatur;
+    leseText.appendChild(p);
+  }
+  leseEl.style.display = 'grid';
+  leseText.scrollTop = 0;
+  setTimeout(() => leseText.focus(), 60);
+}
+function leseZu(weiter) {
+  if (!lesenOffen) return;
+  lesenOffen = false;
+  leseEl.style.display = 'none';
+  if (noLockMode) { paused = false; return; }
+  if (weiter) { paused = false; try { controls.lock(); } catch (e) {} }
+  else { paused = true; resume.style.display = 'flex'; }
+}
+function leseAction(l) {
+  return { hud: () => l.label + ' · öffnet hier', run: () => leseAuf(l) };
+}
+leseEl.querySelector('#leseZu').addEventListener('click', () => leseZu(true));
+['pointerdown', 'pointerup', 'pointermove', 'wheel', 'click'].forEach(n => leseEl.addEventListener(n, e => e.stopPropagation()));
+leseEl.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });
+addEventListener('keydown', e => { if (lesenOffen && e.key === 'Escape') leseZu(false); });
+sonder.lesen = { offen: () => lesenOffen, zu: () => leseZu(true) };
+
+// ------------------------------------------------------------ Fragmente
+// Der Einstieg in vier Schritten, alle aus denselben Lichtsplittern:
+// 1. Rohbau: Splitter bilden Boden und Wände, von vorn nach hinten.
+// 2. Decke: Wenn man im Raum steht, schließt sich die Decke.
+// 3. Farbe: Eine Welle läuft durch den Raum, dahinter steht der echte Raum.
+// 4. Stücke: Jedes Stück setzt sich einzeln zusammen und leuchtet einmal auf.
+const EINSTIEG = new URLSearchParams(location.search).get('einstieg') || 'fragmente';
+const STUECK_DAUER = 0.95;
+let frag = null, stueckReihe = null;
+// Reihenfolge der Stücke: so, wie man an ihnen vorbeigeht
+function stueckFolge() {
+  if (stueckReihe) return stueckReihe;
+  const p = new THREE.Vector3();
+  stueckReihe = stations.map(st => { st.group.updateWorldMatrix(true, false); return { st, z: p.setFromMatrixPosition(st.group.matrixWorld).z }; })
+    .sort((a, b) => b.z - a.z).map(r => r.st);
+  return stueckReihe;
+}
+function stueckZeit(j, n) {
+  const [t0, dur] = T.stuecke;
+  return t0 + (n > 1 ? j / (n - 1) : 0) * Math.max(0, dur - STUECK_DAUER);
+}
+// So weit ist die Farbwelle vom Eingang aus gelaufen (in Metern)
+function wellenWeite(kW) {
+  return 96 * Math.pow(teil01(kW, 0.04, 0.8), 2.2);
+}
+function fragmenteBauen() {
+  // Viele kleine, schmale Lichtsplitter statt großer Platten. Sie bilden Wände,
+  // Boden, die Wände mit den Durchgängen und die Stirnwand als feines Mosaik.
+  const R = 0.36;
+  const zA = HALL.zStart, zB = HALL.zEnd, L = zA - zB;
+  const qL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+  const qR = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0));
+  const qB = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  const qD = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+  const qV = new THREE.Quaternion();   // schaut zum Eingang
+  const dreh = new THREE.Quaternion(), achseZ = new THREE.Vector3(0, 0, 1);
+  const teile = [];
+  let saat = 11;
+  const zufall = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+  const warm = new THREE.Color(0xf2d9a8), kuehl = new THREE.Color(0xe8f1ee);
+  const form = () => {
+    const schmal = zufall() < 0.45;
+    return { b: 0.1 + zufall() * 0.2, h: schmal ? 0.03 + zufall() * 0.05 : 0.08 + zufall() * 0.2,
+      c: (zufall() < 0.1 ? kuehl : warm).clone().multiplyScalar(0.35 + zufall() * 0.65), phase: zufall() * 6.28 };
+  };
+  const dazu = (x, y, z, q, tiefe) => {
+    if (zufall() < 0.14) return;                       // Lücken halten das Mosaik leicht
+    const ziel = new THREE.Vector3(x, y, z);
+    const r = new THREE.Vector3(zufall() - 0.5, zufall() * 0.9 + 0.04, zufall() - 0.5).normalize().multiplyScalar(6 + zufall() * 22);
+    const qz = q.clone().multiply(dreh.setFromAxisAngle(achseZ, zufall() < 0.5 ? 0 : Math.PI / 2));
+    const qs = new THREE.Quaternion().setFromEuler(new THREE.Euler(zufall() * 6.28, zufall() * 6.28, zufall() * 6.28));
+    const schmal = zufall() < 0.45;
+    const b = 0.1 + zufall() * 0.2, h = schmal ? 0.03 + zufall() * 0.05 : 0.08 + zufall() * 0.2;
+    const c = (zufall() < 0.1 ? kuehl : warm).clone().multiplyScalar(0.35 + zufall() * 0.65);
+    teile.push({ ziel, start: ziel.clone().add(r), q: qz, qs, b, h, c, warte: 0.62 * (tiefe / L) + zufall() * 0.14, phase: zufall() * 6.28 });
+  };
+  const jit = () => (zufall() - 0.5) * 0.12;
+  for (let z = zA - R / 2; z > zB; z -= R) {
+    const t = zA - z;
+    const imFlare = z < HALL.zFlareA && z > HALL.zFlareB;
+    const hw = z <= HALL.zFlareB ? HALL.halfWWide : HALL.halfW;
+    if (!imFlare) for (let y = R / 2; y < HALL.height; y += R) {
+      dazu(-(hw - 0.17), y + jit(), z + jit(), qL, t);
+      dazu(hw - 0.17, y + jit(), z + jit(), qR, t);
+    }
+    const breit = z <= HALL.zFlareA ? HALL.halfWWide : HALL.halfW;
+    for (let x = -breit + R / 2; x < breit; x += R) dazu(x + jit(), 0.012, z + jit(), qB, t);
+  }
+  // Wände mit Durchgang und die Stirnwand
+  const quer = (z, hw, mitTor) => {
+    for (let x = -hw + R / 2; x < hw; x += R) for (let y = R / 2; y < HALL.height; y += R) {
+      if (mitTor && Math.abs(x) < TOR_B && y < TOR_H) continue;
+      dazu(x + jit(), y + jit(), z, qV, zA - z);
+    }
+  };
+  schwellen.forEach(sw => quer(sw.z + 0.22, HALL.halfW, true));
+  quer(zB + 0.2, HALL.halfWWide, false);
+  const rohbau = { a: 0, b: teile.length, key: '' };
+
+  // Decke: eigene Splitter, sie kommen erst im zweiten Schritt von oben
+  for (let z = zA - R / 2; z > zB; z -= R) {
+    const breit = z <= HALL.zFlareA ? HALL.halfWWide : HALL.halfW;
+    for (let x = -breit + R / 2; x < breit; x += R) {
+      if (zufall() < 0.14) continue;
+      const ziel = new THREE.Vector3(x + jit(), HALL.height - 0.05, z + jit());
+      const r = new THREE.Vector3((zufall() - 0.5) * 5, 3 + zufall() * 9, (zufall() - 0.5) * 5);
+      const qz = qD.clone().multiply(dreh.setFromAxisAngle(achseZ, zufall() < 0.5 ? 0 : Math.PI / 2));
+      const qs = new THREE.Quaternion().setFromEuler(new THREE.Euler(zufall() * 6.28, zufall() * 6.28, zufall() * 6.28));
+      teile.push(Object.assign({ ziel, start: ziel.clone().add(r), q: qz, qs, warte: 0.68 * ((zA - z) / L) + zufall() * 0.1 }, form()));
+    }
+  }
+  const decke = { a: rohbau.b, b: teile.length, key: '' };
+
+  // Stücke: ein kleiner Schwarm je Station, er setzt sich auf deren Fläche an der Wand
+  const RS = 0.25;
+  const stuecke = [];
+  const kiste = new THREE.Box3(), teil = new THREE.Box3(), inv = new THREE.Matrix4();
+  const normal = new THREE.Vector3(), qWelt = new THREE.Quaternion();
+  stueckFolge().forEach(st => {
+    const g = st.group;
+    g.updateWorldMatrix(true, true);
+    inv.copy(g.matrixWorld).invert();
+    kiste.makeEmpty();
+    g.traverse(o => {
+      if (!o.isMesh || !o.geometry) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      if (!ms.some(m => st.mats.includes(m))) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      kiste.union(teil.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(inv));
+    });
+    const a = teile.length;
+    if (!kiste.isEmpty()) {
+      g.getWorldQuaternion(qWelt);
+      normal.set(0, 0, 1).applyQuaternion(qWelt);
+      const zf = Math.min(0.3, Math.max(0.04, kiste.max.z + 0.03));
+      const y0 = Math.max(0.2, kiste.min.y), y1 = Math.min(HALL.height - 0.25, kiste.max.y);
+      for (let x = kiste.min.x + RS / 2; x < kiste.max.x; x += RS) for (let y = y0 + RS / 2; y < y1; y += RS) {
+        if (zufall() < 0.22) continue;
+        const ziel = new THREE.Vector3(x + jit(), y + jit(), zf).applyMatrix4(g.matrixWorld);
+        // Nah am Eingang fliegen die Splitter nur ein kurzes Stück, sonst rauschen sie durchs Bild
+        const nah = ziel.distanceTo(FLUG_B) < 8 ? 0.3 : 1;
+        const r = normal.clone().multiplyScalar((0.8 + zufall() * 2.6) * nah).add(new THREE.Vector3((zufall() - 0.5) * 2.6, (zufall() - 0.5) * 1.8, (zufall() - 0.5) * 2.6).multiplyScalar(nah));
+        const qz = qWelt.clone().multiply(dreh.setFromAxisAngle(achseZ, zufall() < 0.5 ? 0 : Math.PI / 2));
+        const qs = new THREE.Quaternion().setFromEuler(new THREE.Euler(zufall() * 6.28, zufall() * 6.28, zufall() * 6.28));
+        teile.push(Object.assign({ ziel, start: ziel.clone().add(r), q: qz, qs, warte: zufall() * 0.3 }, form()));
+      }
+    }
+    stuecke.push({ st, a, b: teile.length, key: '' });
+  });
+
+  // Abstand vom Eingang: daran entlang läuft die Farbwelle
+  teile.forEach(t => { t.dist = t.ziel.distanceTo(FLUG_B); });
+  const tex = canvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(3, 3, w - 6, h - 6);
+  }, 32, 32);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, side: THREE.DoubleSide, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, teile.length);
+  teile.forEach((t, i) => mesh.setColorAt(i, t.c));
+  mesh.instanceColor.needsUpdate = true;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  scene.add(mesh);
+  frag = { mesh, mat, teile, rohbau, decke, stuecke, m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+}
+function fragmenteSetzen(kAuf, an) {
+  if (!an) { if (frag && frag.mesh.visible) frag.mesh.visible = false; return; }
+  if (!frag) fragmenteBauen();
+  const f = frag, clamp = THREE.MathUtils.clamp;
+  const sichtbar = easeInOut(teil01(kAuf, 0.12, 0.2));
+  f.mesh.visible = sichtbar > 0.001;
+  if (!f.mesh.visible) return;
+  f.mat.opacity = 0.9 * sichtbar;
+  const kF = teil01(kAuf, 0.16, 0.76);
+  const kD = stageK('decke');
+  const kW = stageK('farbe');
+  const d = kW > 0 ? wellenWeite(kW) : -1;
+  // Wo die Welle ankommt, leuchtet ein Splitter kurz auf und verschwindet dann
+  const welle = dist => {
+    if (d < 0) return 1;
+    const x = (d - dist) / 3.2;
+    if (x <= 0) return 1;
+    if (x >= 1) return 0;
+    return x < 0.3 ? 1 + 0.3 * (x / 0.3) : 1.3 * (1 - (x - 0.3) / 0.7);
+  };
+  let neu = false;
+  const setze = (t, i, e, g, schweben) => {
+    if (g <= 0.001) { f.p.copy(t.ziel); f.q.copy(t.q); f.s.set(1e-5, 1e-5, 1e-5); }
+    else {
+      f.p.lerpVectors(t.start, t.ziel, e);
+      if (schweben) f.p.y += Math.sin(introT * 0.9 + t.phase) * 0.35 * (1 - e);
+      f.q.copy(t.qs).slerp(t.q, e);
+      f.s.set(t.b * g, t.h * g, 1);
+    }
+    f.m.compose(f.p, f.q, f.s);
+    f.mesh.setMatrixAt(i, f.m);
+  };
+  // Ein Bereich, der ruht, wird nur einmal geschrieben. Das spart Rechenzeit.
+  const bereich = (r, key, fn) => {
+    if (key && r.key === key) return;
+    r.key = key;
+    for (let i = r.a; i < r.b; i++) fn(f.teile[i], i);
+    neu = true;
+  };
+  const durch = kW >= 0.86;
+  // 1. Rohbau
+  bereich(f.rohbau, durch ? 'weg' : (kF >= 1 && kW <= 0 ? 'fest' : ''), (t, i) => {
+    const k = clamp((kF - t.warte) / 0.26, 0, 1);
+    const e = 1 - Math.pow(1 - k, 3);
+    setze(t, i, e, durch ? 0 : (0.5 + 0.5 * e) * welle(t.dist), true);
+  });
+  // 2. Decke
+  bereich(f.decke, durch ? 'weg' : kD <= 0 ? 'vor' : (kD >= 1 && kW <= 0 ? 'fest' : ''), (t, i) => {
+    const k = clamp((kD - t.warte) / 0.22, 0, 1);
+    const e = 1 - Math.pow(1 - k, 3);
+    setze(t, i, e, durch || kD <= 0 ? 0 : Math.min(1, k / 0.2) * (0.5 + 0.5 * e) * welle(t.dist), false);
+  });
+  // 4. Stücke
+  const n = f.stuecke.length;
+  f.stuecke.forEach((r, j) => {
+    const kj = clamp((introT - stueckZeit(j, n)) / STUECK_DAUER, 0, 1);
+    bereich(r, kj <= 0 ? 'vor' : kj >= 1 ? 'weg' : '', (t, i) => {
+      const k = clamp((kj - t.warte * 0.3) / 0.5, 0, 1);
+      const e = 1 - Math.pow(1 - k, 3);
+      const hell = Math.sin(Math.PI * teil01(kj, 0.5, 0.86));
+      const aus = teil01(kj, 0.72, 1);
+      setze(t, i, e, kj <= 0 || kj >= 1 ? 0 : Math.min(1, k / 0.25) * (0.5 + 0.5 * e) * (1 + 0.8 * hell) * (1 - aus), false);
+    });
+  });
+  if (neu) f.mesh.instanceMatrix.needsUpdate = true;
+}
+// Die Stücke erscheinen nacheinander. Jedes leuchtet einmal auf, wenn es sich gesetzt hat.
+function stueckeSetzen() {
+  const folge = stueckFolge(), n = folge.length;
+  folge.forEach((st, j) => {
+    const kj = THREE.MathUtils.clamp((introT - stueckZeit(j, n)) / STUECK_DAUER, 0, 1);
+    const k = easeOut(teil01(kj, 0.45, 0.9));
+    st.setK(k);
+    const blitz = Math.sin(Math.PI * teil01(kj, 0.5, 1));
+    if (blitz > 0.001) for (const m of st.haloMats) m.opacity = m.userData.maxOp * 0.72 * (k + 3 * blitz);
+  });
+}
+sonder.fragmente = () => frag ? frag.teile.length : 0;
+sonder.fragmentTeile = () => frag ? { rohbau: frag.rohbau.b, decke: frag.decke.b - frag.decke.a, stuecke: frag.teile.length - frag.decke.b } : null;
+sonder.einstieg = EINSTIEG;
+
+// ------------------------------------------------------- Das ungebaute Ende
+// Der Raum ist ein Zeitstrahl von 2022 bis heute. Hinter der Stirnwand ist noch
+// nichts gebaut: Dort schweben dieselben Splitter wie im Einstieg, nur lose.
+// Man sieht sie im Einstieg am fernen Ende und beim Flug nach draußen.
+const ENDE = { x: -4.95, b: 2.2, h: TOR_H };
+let lose = null, tuer = null, zeitMarken = null, endeStation = null;
+function splitterMaterial() {
+  const tex = canvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(3, 3, w - 6, h - 6);
+  }, 32, 32);
+  return new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, side: THREE.DoubleSide, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
+}
+function tageSeitStart() {
+  const heute = new Date();
+  return Math.floor((Date.UTC(heute.getFullYear(), heute.getMonth(), heute.getDate()) - Date.UTC(2022, 10, 30)) / 86400000);
+}
+function endeBauen() {
+  const zE = HALL.zEnd, WW = HALL.halfWWide;
+  let saat = 4711;
+  const zufall = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+  const warm = new THREE.Color(0xf2d9a8), kuehl = new THREE.Color(0xe8f1ee);
+  const farbe = () => (zufall() < 0.1 ? kuehl : warm).clone().multiplyScalar(0.35 + zufall() * 0.65);
+
+  // 3. Lose Splitter hinter der Wand. Nah an der Wand haben sich manche schon
+  //    an die Linien von Boden und Wänden gesetzt, weiter hinten schweben sie frei.
+  {
+    const teile = [], R = 0.36;
+    const qL = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+    const qB = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    const raster = v => Math.round(v / R) * R;
+    for (let i = 0; i < 1900; i++) {
+      const d = 1 + 46 * Math.pow(zufall(), 1.7);
+      const qs = new THREE.Quaternion().setFromEuler(new THREE.Euler(zufall() * 6.28, zufall() * 6.28, zufall() * 6.28));
+      const schmal = zufall() < 0.45;
+      const t = { b: 0.1 + zufall() * 0.2, h: schmal ? 0.03 + zufall() * 0.05 : 0.08 + zufall() * 0.2, c: farbe(), phase: zufall() * 6.28, q: qs, amp: 0.12 + zufall() * 0.3 };
+      if (zufall() < 0.6 * Math.exp(-d / 7)) {
+        // schon halb gesetzt
+        const boden = zufall() < 0.5;
+        if (boden) { t.p = new THREE.Vector3(raster((zufall() - 0.5) * 2 * WW), 0.012 + zufall() * 0.25, zE - raster(d)); t.q = qs.clone().slerp(qB, 0.8 + zufall() * 0.2); }
+        else { const sd = zufall() < 0.5 ? -1 : 1; t.p = new THREE.Vector3(sd * (WW - 0.17 + (zufall() - 0.5) * 0.3), raster(0.2 + zufall() * (HALL.height - 0.4)), zE - raster(d)); t.q = qs.clone().slerp(qL, 0.8 + zufall() * 0.2); }
+        t.amp *= 0.15;
+      } else {
+        const breit = WW + 2 + d * 0.3;
+        t.p = new THREE.Vector3((zufall() - 0.5) * 2 * breit, -1.2 + zufall() * (8 + d * 0.14), zE - d);
+      }
+      teile.push(t);
+    }
+    const mat = splitterMaterial();
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, teile.length);
+    teile.forEach((t, i) => mesh.setColorAt(i, t.c));
+    mesh.instanceColor.needsUpdate = true; mesh.frustumCulled = false; mesh.visible = false;
+    scene.add(mesh);
+    lose = { mesh, mat, teile, m: new THREE.Matrix4(), p: new THREE.Vector3(), s: new THREE.Vector3(), geschrieben: false };
+  }
+
+  // 5. Zeitmarken für den Flug: Jahreszahlen über dem Dach, eine Linie bis heute,
+  //    gestrichelt weiter in den Teil, den es noch nicht gibt
+  {
+    const gr = new THREE.Group(); gr.visible = false; scene.add(gr);
+    const mats = [], schilder = [];
+    const y0 = HALL.height + 0.9;
+    const marke = (zeilen, z, hoehe) => {
+      const cw = 1024, ch = zeilen.length > 1 ? 420 : 300;
+      const tex = canvasTexture((ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(53,240,124,0.8)'; ctx.shadowBlur = 26; ctx.fillStyle = '#8DFFB6';
+        ctx.font = '700 190px "IBM Plex Mono", monospace';
+        ctx.fillText(zeilen[0], w / 2, zeilen.length > 1 ? 130 : h / 2);
+        if (zeilen.length > 1) { ctx.font = '400 92px "IBM Plex Mono", monospace'; ctx.shadowBlur = 14; ctx.fillText(zeilen[1], w / 2, 320); }
+      }, cw, ch);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, fog: false, toneMapped: false });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(hoehe * cw / ch, hoehe, 1);
+      sp.position.set(0, y0 + 0.5 + hoehe / 2, z);
+      sp.renderOrder = 20;
+      gr.add(sp); schilder.push(sp);
+      return sp;
+    };
+    const punkte = [];
+    schwellen.forEach(sw => {
+      const jahr = String((sw.phase && sw.phase.zeitraum) || '').slice(0, 4);
+      if (!/^\d{4}$/.test(jahr)) return;
+      marke([jahr], sw.z, 2.6);
+      punkte.push(0, y0, sw.z, 0, y0 + 0.5, sw.z);
+    });
+    const heute = new Date();
+    const datum = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
+    marke(['HEUTE', datum], zE, 3.6);
+    punkte.push(0, y0, zE, 0, y0 + 0.5, zE, 0, y0, HALL.zStart, 0, y0, zE);
+    const lMat = new THREE.LineBasicMaterial({ color: CODEGRUEN, transparent: true, opacity: 0, fog: false, depthTest: false });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(punkte, 3));
+    gr.add(new THREE.LineSegments(geo, lMat)); mats.push(lMat);
+    const dMat = new THREE.LineDashedMaterial({ color: CODEGRUEN, transparent: true, opacity: 0, fog: false, depthTest: false, dashSize: 0.9, gapSize: 0.9 });
+    const dGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, y0, zE), new THREE.Vector3(0, y0, zE - 48)]);
+    const dl = new THREE.Line(dGeo, dMat); dl.computeLineDistances(); gr.add(dl); mats.push(dMat);
+    zeitMarken = { gr, mats, schilder };
+  }
+}
+sonderTicks.push(() => {
+  if (!lose) return;
+  // Sichtbarkeit: im Einstieg kommen die losen Splitter mit den anderen, danach bleiben sie
+  let k = 0;
+  if (started) {
+    if (unlocked) k = 1;
+    else if (EINSTIEG === 'fragmente') k = easeInOut(teil01(stageK('aufbau'), 0.12, 0.2));
+    else k = easeInOut(THREE.MathUtils.clamp((introT - (T.unlock - 2.5)) / 2, 0, 1));
+  }
+  lose.mesh.visible = k > 0.001;
+  lose.mat.opacity = 0.85 * k;
+  const nahAmEnde = camera.position.z < HALL.zEnd + 32;
+  if (lose.mesh.visible && (aussenAktiv || !unlocked || nahAmEnde || !lose.geschrieben)) {
+    const f = lose, zeit = performance.now() / 1000, cam = camera.position;
+    for (let i = 0; i < f.teile.length; i++) {
+      const t = f.teile[i];
+      f.p.copy(t.p); f.p.y += Math.sin(zeit * 0.45 + t.phase) * t.amp;
+      // Splitter direkt vor der Kamera werden klein, sonst füllen sie beim Flug das Bild
+      const g = Math.min(1, f.p.distanceTo(cam) / 3);
+      f.s.set(t.b * g, t.h * g, 1);
+      f.m.compose(f.p, t.q, f.s);
+      f.mesh.setMatrixAt(i, f.m);
+    }
+    f.mesh.instanceMatrix.needsUpdate = true;
+    f.geschrieben = true;
+  }
+  // Zeitmarken nur im Flug
+  let kM = 0;
+  if (aussenAktiv) kM = Math.min(1, aussen.t / 2.2) * Math.min(1, Math.max(0, (aussen.dauer - 1.6 - aussen.t) / 1.6));
+  zeitMarken.gr.visible = kM > 0.001;
+  zeitMarken.mats.forEach(m => { m.opacity = kM; });
+  // Eine Marke direkt vor der Kamera tritt zurück, sonst füllt sie das Bild
+  if (kM > 0.001) zeitMarken.schilder.forEach(sp => { sp.material.opacity = kM * THREE.MathUtils.clamp((sp.position.distanceTo(camera.position) - 7) / 9, 0, 1); });
+});
+sonder.ende = { tage: tageSeitStart, lose: () => lose ? lose.teile.length : 0 };
+
+// ------------------------------------------------------- Leuchtschrift
+// Alle Schrift an der Wand hat dieselbe Form: geschwungen, warmweiß, mit Schein.
+function leuchtSchrift(text) {
+  const m = document.createElement('canvas').getContext('2d');
+  const font = 'italic 500 150px "EB Garamond", Georgia, serif';
+  m.font = font;
+  const w = Math.ceil(m.measureText(text).width) + 160, h = 300;
+  const tex = canvasTexture((ctx, cw, ch) => {
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = font;
+    ctx.shadowColor = '#FFC98A'; ctx.shadowBlur = 46; ctx.fillStyle = '#FFD9A6';
+    ctx.fillText(text, cw / 2, ch / 2); ctx.fillText(text, cw / 2, ch / 2);
+    ctx.shadowBlur = 10; ctx.fillStyle = '#FFF7EA';
+    ctx.fillText(text, cw / 2, ch / 2);
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  }, w, h);
+  return { tex, aspect: w / h };
+}
+
+// ---------------------------------------------------- Bedienhilfen
+// Drehen geht auch mit den Pfeiltasten, Enter wirkt wie ein Klick. So kommt
+// man auch ohne Maus durch den Raum. Im Einstieg steht, wie man ihn überspringt.
+const HOCH = new THREE.Vector3(0, 1, 0);
+addEventListener('keydown', e => {
+  if (e.code !== 'Enter' || e.repeat) return;
+  if (!unlocked || paused || aussenAktiv || terminalOffen || lesenOffen || promptOffen) return;
+  if (aimed && aimed.userData.action) runAction(aimed);
+});
+const skipEl = document.createElement('div');
+skipEl.id = 'skiphinweis';
+skipEl.textContent = 'LEERTASTE ÜBERSPRINGT';
+skipEl.style.cssText = 'position:fixed;right:22px;bottom:18px;z-index:12;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#8FA89A;opacity:0;transition:opacity .6s ease;pointer-events:none;';
+document.body.appendChild(skipEl);
+let skipAn = false;
+sonderTicks.push(() => {
+  const an = started && !unlocked && introT >= 1.2 && introT < T.unlock - 0.3;
+  if (an !== skipAn) { skipAn = an; skipEl.style.opacity = an ? 1 : 0; }
+});
+
+// ---------------------------------------------------------- Ladeanzeige
+// Während der Raum aus Code entsteht, läuft unten eine Statuszeile mit.
+const LADEN_ALT = [[3.3, 'GRUNDRISS'], [4.6, 'WÄNDE'], [6.9, 'LICHT'], [8.1, 'STÜCKE'], [9.3, 'BEREIT']];
+const ladenZeilen = () => EINSTIEG === 'fragmente' ? [[3.3, 'ROHBAU'], [T.decke[0], 'DECKE'], [T.farbe[0], 'FARBE'], [T.stuecke[0], 'STÜCKE'], [T.unlock - 0.5, 'BEREIT']] : LADEN_ALT;
+const ladenEl = document.createElement('div');
+ladenEl.id = 'laden';
+ladenEl.style.cssText = 'position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);z-index:11;width:min(460px,78vw);padding:12px 16px 13px;background:rgba(3,8,5,.88);border:1px solid rgba(217,185,120,.35);font:700 13px "IBM Plex Mono",monospace;letter-spacing:.12em;color:#D9B978;opacity:0;transition:opacity .5s ease;pointer-events:none;text-shadow:0 0 12px rgba(217,185,120,.4);';
+ladenEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:baseline"><span id="ladenText"></span><span id="ladenPct"></span></div>'
+  + '<div style="height:2px;margin-top:9px;background:rgba(217,185,120,.22)"><div id="ladenBalken" style="height:2px;width:0;background:#D9B978"></div></div>';
+document.body.appendChild(ladenEl);
+const ladenText = ladenEl.querySelector('#ladenText'), ladenPct = ladenEl.querySelector('#ladenPct'), ladenBalken = ladenEl.querySelector('#ladenBalken');
+let ladenStand = '', ladenAn = false;
+sonderTicks.push(() => {
+  const an = started && !unlocked && introT >= 3.3 && introT < T.unlock;
+  if (an !== ladenAn) { ladenAn = an; ladenEl.style.opacity = an ? 1 : 0; }
+  if (!an) return;
+  const k = Math.min(1, (introT - 3.3) / (T.unlock - 3.9));
+  const LADEN = ladenZeilen();
+  let zeile = LADEN[0][1];
+  for (const z of LADEN) if (introT >= z[0]) zeile = z[1];
+  const pct = Math.max(1, Math.round(k * 100));
+  const stand = zeile + pct;
+  if (stand === ladenStand) return;
+  ladenStand = stand;
+  ladenText.textContent = zeile;
+  ladenPct.textContent = String(pct).padStart(2, '0') + '%';
+  ladenBalken.style.width = pct + '%';
+});
+
+window.__sonder = sonder;
+sonder.setCode = an => setCodeAnsicht(an);
+sonder.codeMix = () => codeMix;
+
+function linkAction(url, label) {
+  return {
+    hud: () => url ? label + ' · öffnet extern' : label + ' · Link folgt',
+    run: () => {
+      if (!url) return;
+      console.info('[werkstatt] öffne extern:', url);
+      window.open(url, '_blank');
+    }
+  };
+}
+
+// Video-Screen mit Zustandsmaschine:
+//   file   -> in-world VideoTexture, Play/Pause per Klick (Ton erst nach Klick)
+//   extern -> Klick oeffnet fallback_url in neuem Tab (z. B. YouTube)
+//   folgt  -> Platzhalter "Video folgt", nicht klickbar
+function addScreen(st, medium, w, x, y) {
+  const h = w * 9 / 16;
+  const phTex = screenTexture(medium.label, 'Video folgt in Kürze', '');
+  const { img, imgMat } = addPanel(st, w, h, phTex, x, y, { dunkel: true, haloOp: 0.24 });
+  const vs = { mode: 'pending', el: null, tex: null, posterTex: null, playing: false, img, label: medium.label };
+  videoSchirme.push(vs);
+
+  function setStatus(status) {
+    imgMat.map = screenTexture(medium.label, status, medium.datei || '');
+    imgMat.needsUpdate = true;
+  }
+  if (medium.poster) {
+    tryLoadImage(medium.poster, 16 / 9, tex => {
+      vs.posterTex = posterMitHinweis(tex);
+      if (!vs.playing) { imgMat.map = vs.posterTex; imgMat.needsUpdate = true; }
+    });
+  }
+  if (medium.datei) {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.playsInline = true;
+    v.crossOrigin = 'anonymous';
+    v.src = medium.datei;
+    v.addEventListener('loadedmetadata', () => {
+      vs.mode = 'file';
+      if (!vs.posterTex && !vs.playing) setStatus('Klicken zum Abspielen');
+    }, { once: true });
+    v.addEventListener('error', () => {
+      vs.mode = medium.fallback_url ? 'extern' : 'folgt';
+      if (!vs.posterTex) setStatus(vs.mode === 'extern' ? 'Öffnet extern ↗' : 'Video folgt in Kürze');
+      console.info('[werkstatt] Video nicht ladbar:', medium.datei,
+        location.protocol === 'file:'
+          ? '– per file:// nicht möglich (CORS/WebGL), lokalen Server nutzen'
+          : (vs.mode === 'extern' ? '– Datei fehlt, Fallback-Link aktiv' : '– Datei fehlt, Platzhalter aktiv'));
+    }, { once: true });
+    v.addEventListener('ended', () => {
+      vs.playing = false;
+      v.currentTime = 0;
+      imgMat.map = vs.posterTex || screenTexture(medium.label, 'Klicken zum Abspielen', medium.datei);
+      imgMat.needsUpdate = true;
+    });
+    v.addEventListener('playing', () => { if (vs.playing && vs.tex) { imgMat.map = vs.tex; imgMat.needsUpdate = true; } });
+    vs.el = v;
+  } else {
+    vs.mode = medium.fallback_url ? 'extern' : 'folgt';
+    setStatus(vs.mode === 'extern' ? 'Öffnet extern ↗' : 'Video folgt in Kürze');
+  }
+
+  img.userData.action = {
+    hud: () => {
+      if (vs.mode === 'file') return vs.playing ? (medium.label + ' · Pause') : (medium.label + ' · abspielen');
+      if (vs.mode === 'extern') return (medium.label || 'Video') + ' · öffnet extern';
+      return (medium.label || 'Video') + ' folgt in Kürze';
+    },
+    run: () => {
+      if (vs.mode === 'file') {
+        if (vs.playing) { vs.el.pause(); vs.playing = false; return; }
+        if (!vs.tex) {
+          vs.tex = new THREE.VideoTexture(vs.el);
+          vs.tex.colorSpace = THREE.SRGBColorSpace;
+        }
+        videoSchirme.forEach(o => { if (o !== vs && o.playing) { o.el.pause(); o.playing = false; } });
+        if (vs.el.readyState >= 3) { imgMat.map = vs.tex; imgMat.needsUpdate = true; } else setStatus('Film lädt');
+        vs.playing = true;
+        vs.el.play().catch(() => { vs.playing = false; });
+      } else if (vs.mode === 'extern') {
+        console.info('[werkstatt] öffne extern (Video-Fallback):', medium.fallback_url);
+        window.open(medium.fallback_url, '_blank');
+      }
+    }
+  };
+  clickables.push(img);
+  return vs;
+}
+
+// ------------------------------------------------------- Stationen am Weg
+// Zwei Register wie auf der Seite: anker = grosses Panel + Tafel,
+// schlank = kleineres, schlichteres Exponat.
+const PANEL_ANKER = 2.55, PANEL_SCHLANK = 1.55, PLATE_W = 1.45, PLATE_SCHLANK = 1.45;
+const CHIP_W = 1.45, ABSTAND = 0.16;
+
+layout.forEach(item => {
+  const ex = item.ex;
+  const st = newStation(ex, item.seite * (HALL.halfW - 0.21), item.z, item.seite < 0 ? Math.PI / 2 : -Math.PI / 2);
+  st.seite = item.seite;
+  const bilder = (ex.medien || []).filter(m => m.typ === 'bild');
+  const videos = (ex.medien || []).filter(m => m.typ === 'video');
+  const links = (ex.medien || []).filter(m => m.typ === 'link');
+
+  if (sonderStation(st, ex, links)) return;
+  if (videos.length) {
+    // Video-Station: Screens nebeneinander (Vorher/Nachher), Tafel rechts daneben.
+    const sw = 2.9, gap = 0.2;
+    const total = videos.length * sw + (videos.length - 1) * gap + ABSTAND + PLATE_W;
+    // Linke Wand: Laufrichtung = wachsendes x. Rechte Wand: Laufrichtung = fallendes x.
+    const linkeWand = item.seite < 0;
+    st.reihenfolgeFertig = true;
+    let x = -total / 2 + sw / 2 + (linkeWand ? PLATE_W + ABSTAND : 0);
+    for (const v of (linkeWand ? videos : [...videos].reverse())) {
+      addScreen(st, v, sw, x, 2.0);
+      // Beschriftungs-Chip unter dem Screen; Dauer erscheint als Unterzeile
+      addChip(st, x, 1.0, 0.9, v.label || 'Video', {
+        leer: false,
+        tex: chipTexture(v.label || 'Video', { leer: true, sub: v.dauer || ex.dauer || undefined })
+      });
+      x += sw + gap;
+    }
+    const plateX = linkeWand ? -total / 2 + PLATE_W / 2 : x - sw / 2 - gap + ABSTAND + PLATE_W / 2;
+    addPlate(st, ex, plateX, 2.62, PLATE_W);
+  } else if (bilder.length) {
+    const anker = ex.rang !== 'schlank';
+    const hoch = bilder.length === 1 && bilder[0].seiten && bilder[0].seiten < 1;
+    const ph = hoch ? 2.1 : (anker ? PANEL_ANKER : PANEL_SCHLANK) * 0.75;
+    const pw = hoch ? 2.1 * bilder[0].seiten : (anker ? PANEL_ANKER : PANEL_SCHLANK);
+    let plateX;
+    if (bilder.length >= 2) {
+      const pw2 = 2.3, ph2 = pw2 * 0.75, gap2 = 0.2;
+      const total2 = bilder.length * pw2 + (bilder.length - 1) * gap2 + ABSTAND + PLATE_W;
+      let x2 = -total2 / 2 + pw2 / 2;
+      for (const b of (item.seite < 0 ? [...bilder].reverse() : bilder)) {
+        const p2 = addPanel(st, pw2, ph2, platzhalterBild(b.datei || 'bild.jpg', b.optional), x2, 2.0, { haloOp: 0.3 });
+        tryLoadImage(b.datei, pw2 / ph2, tex => { p2.imgMat.map = tex; p2.imgMat.needsUpdate = true; });
+        if (b.label) addChip(st, x2, 0.94, b.label.length > 6 ? 1.45 : 0.9, b.label, { leer: false, tex: chipTexture(b.label, { leer: true }) });
+        if (b.terminal) promptTerminal(st, b.terminal, x2, 2.0, pw2, ph2);
+        x2 += pw2 + gap2;
+      }
+      plateX = x2 - pw2 / 2 - gap2 + ABSTAND + PLATE_W / 2;
+    } else {
+      const total = pw + ABSTAND + PLATE_W;
+      const panelX = -total / 2 + pw / 2;
+      plateX = panelX + pw / 2 + ABSTAND + PLATE_W / 2;
+      const b = bilder[0];
+      const { imgMat } = addPanel(st, pw, ph, platzhalterBild(b.datei || 'bild.jpg', b.optional), panelX, anker ? 2.0 : 2.05, { haloOp: anker ? 0.3 : 0.22 });
+      tryLoadImage(b.datei, pw / ph, tex => { imgMat.map = tex; imgMat.needsUpdate = true; });
+    }
+    const plate = addPlate(st, ex, plateX, anker ? 2.62 : 2.5, PLATE_W);
+    let cy = plate.bottom - 0.22;
+    let erster = true;
+    for (const l of links) {
+      // Dauer-Markierung nur am ersten (Haupt-)Portal, nicht am Repository
+      const dauer = erster && ex.dauer ? ' · ' + ex.dauer : '';
+      addChip(st, plateX, cy, CHIP_W, l.label, {
+        extern: !l.lesen, leer: !l.url,
+        sub: l.lesen ? 'öffnet hier' : (l.url ? 'öffnet extern' + dauer : 'Link folgt'),
+        action: l.lesen ? leseAction(l) : linkAction(l.url, l.label)
+      });
+      cy -= 0.4;
+      erster = false;
+    }
+  } else {
+    // Text- oder Link-Exponat: Tafel; mit Link wird sie zum Portal,
+    // ohne Medien bleibt sie eine reine Beobachtungs-Tafel (z. B. Uhren).
+    const plate = addPlate(st, ex, 0, 2.55, PLATE_SCHLANK);
+    if (links.length) {
+      const l = links[0];
+      const action = linkAction(l.url, l.label);
+      plate.mesh.userData.action = action;
+      clickables.push(plate.mesh);
+      addChip(st, 0, plate.bottom - 0.18, CHIP_W, l.label, {
+        extern: true, leer: !l.url,
+        sub: l.url ? 'öffnet extern' + (ex.dauer ? ' · ' + ex.dauer : '') : 'Link folgt',
+        action
+      });
+      for (const extra of links.slice(1)) {
+        // falls ein schlankes Exponat mehrere Links bekommt
+        addChip(st, 0, plate.bottom - 0.52, CHIP_W, extra.label, {
+          extern: true, leer: !extra.url, sub: extra.url ? 'öffnet extern' : 'Link folgt',
+          action: linkAction(extra.url, extra.label)
+        });
+      }
+    }
+  }
+});
+
+// An der linken Wand wird jede Station gespiegelt, damit das Schild zuerst kommt.
+stations.forEach(st => {
+  if (st.seite < 0 && !st.reihenfolgeFertig) st.group.children.forEach(c => { c.position.x = -c.position.x; });
+});
+
+// ------------------------------------------------------------------ Finale
+// Das Aushaengeschild bekommt den staerksten Ort: die Stirnwand des Wegs,
+// groesser inszeniert, der Zeitstrahl laeuft direkt darauf zu.
+if (aushaengeschild) {
+  const ex = aushaengeschild;
+  const st = newStation(ex, 0, HALL.zEnd + 0.19, 0);
+  const bild = (ex.medien || []).find(m => m.typ === 'bild');
+  const links = (ex.medien || []).filter(m => m.typ === 'link');
+
+  const { tex: hTex, aspect: hAspect } = leuchtSchrift(ex.titel || '');
+  const hw = Math.min(6.4, hAspect * 0.92);
+  const hMat = new THREE.MeshBasicMaterial({ map: hTex, transparent: true, opacity: 0, toneMapped: false });
+  fadeMat(st, hMat, 0.95);
+  const headline = new THREE.Mesh(new THREE.PlaneGeometry(hw, hw / hAspect), hMat);
+  headline.position.set(0, 3.3, 0.01);
+  st.group.add(headline);
+
+  const pw = 4.2, ph = pw * 9 / 16;
+  const { imgMat } = addPanel(st, pw, ph, platzhalterBild(bild ? bild.datei : 'bilder/future-city-walk.jpg', false), -0.85, 1.86, { haloOp: 0.42 });
+  if (bild) tryLoadImage(bild.datei, pw / ph, tex => { imgMat.map = tex; imgMat.needsUpdate = true; });
+
+  const plateX = -0.85 + pw / 2 + 0.34 + PLATE_W / 2;
+  const plate = addPlate(st, ex, plateX, 2.95, PLATE_W);
+  let cy = plate.bottom - 0.2;
+  let erster = true;
+  for (const l of links) {
+    const dauer = erster && ex.dauer ? ' · ' + ex.dauer : '';
+    addChip(st, plateX, cy, 1.25, l.label, {
+      extern: true, leer: !l.url,
+      sub: l.url ? 'öffnet extern' + dauer : 'Link folgt',
+      action: linkAction(l.url, l.label)
+    });
+    cy -= 0.4;
+    erster = false;
+  }
+  // Zwei ruhige gruene Kanten fassen das Finale, im Ton des Zeitstrahls.
+  [-1, 1].forEach(s => {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.025, 3.5, 0.02), lineMat);
+    edge.position.set(s * 3.6, 1.86, 0.02);
+  });
+}
+
+// ------------------------------------------------ Startwand & Rückwege
+{
+  const st = newStation({ titel: 'Auftakt' }, 0, HALL.zStart - 0.19, Math.PI);
+  const name = (DATA.person && DATA.person.name) ? DATA.person.name : '';
+  const { tex, aspect } = leuchtSchrift('Aus der Werkstatt');
+  const w2 = Math.min(4.6, aspect * 0.62);
+  const tMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false });
+  fadeMat(st, tMat, 0.95);
+  const title = new THREE.Mesh(new THREE.PlaneGeometry(w2, w2 / aspect), tMat);
+  title.position.set(0, 2.6, 0.01);
+  st.group.add(title);
+  if (name) {
+    const n = schriftTexture(name.toUpperCase(), { font: '400 46px "IBM Plex Mono", monospace', ls: 12, h: 110, color: '#A8B8AE' });
+    const nw = Math.min(3.2, n.aspect * 0.3);
+    const nMat = new THREE.MeshBasicMaterial({ map: n.tex, transparent: true, opacity: 0, toneMapped: false });
+    fadeMat(st, nMat, 0.9);
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(nw, nw / n.aspect), nMat);
+    nm.position.set(0, 2.1, 0.01);
+    st.group.add(nm);
+  }
+  addChip(st, 0, 1.45, 1.5, 'Zur Startseite', {
+    sub: 'verlässt den Rundgang',
+    action: { hud: () => 'Zur Startseite wechseln', run: () => { location.href = 'index.html'; } }
+  });
+}
+// Zweiter Ausgang im letzten Raum.
+{
+  const st = newStation({ titel: 'Ausgang' }, HALL.halfWWide - 0.21, HALL.zEnd + 3.6, -Math.PI / 2);
+  addChip(st, 0, 1.75, 1.5, 'Zur Startseite', {
+    sub: 'verlässt den Rundgang',
+    action: { hud: () => 'Zur Startseite wechseln', run: () => { location.href = 'index.html'; } }
+  });
+}
+
+// Schalter: im Foyer rechts neben dem ersten Durchgang und am Ende des Wegs
+// (herausgenommen im Dezember 2026: Das Schild 'Schalter' war kein Schalter. Der Raum als Code bleibt dem Flug vorbehalten.)
+// Tor nach 2035: links neben dem Stück an der Stirnwand
+// Raum verlassen: Bildschirm mit dem Grundriss an der linken Wand des letzten Raums
+ebeneBauen(-(HALL.halfWWide - 0.21), HALL.zEnd + 5.6, Math.PI / 2);
+// Das ungebaute Ende: Tür in der Stirnwand, lose Splitter dahinter
+endeBauen();
+
+// ------------------------------------------------------------ Postprocessing
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+// Bloom dezent: die Exponate sind der Star, nicht die Engine.
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.4, 0.97);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function syncSizes() {
+  renderer.setPixelRatio(curPR);
+  composer.setPixelRatio(curPR);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloom.setSize(Math.ceil(window.innerWidth * curPR / 2), Math.ceil(window.innerHeight * curPR / 2));
+}
+syncSizes();
+
+// ----------------------------------------------------------------- Kollision
+function halfWRaum(z) {
+  if (z > HALL.zFlareA) return HALL.halfW;
+  if (z > HALL.zFlareB) return HALL.halfW + ((HALL.zFlareA - z) / (HALL.zFlareA - HALL.zFlareB)) * (HALL.halfWWide - HALL.halfW);
+  return HALL.halfWWide;
+}
+function halfWAt(z) {
+  for (const sw of schwellen) if (Math.abs(z - sw.z) < 0.66) return 1.7;
+  if (z > HALL.zFlareA) return HALL.halfW;
+  if (z > HALL.zFlareB) return HALL.halfW + ((HALL.zFlareA - z) / (HALL.zFlareA - HALL.zFlareB)) * (HALL.halfWWide - HALL.halfW);
+  return HALL.halfWWide;
+}
+function inBounds(x, z) {
+  const M = 0.45;
+  if (z > HALL.zStart - M - 0.15) return false;
+  if (z < HALL.zEnd + M + 0.15) return false;
+  return Math.abs(x) <= halfWAt(z) - M;
+}
+
+// ------------------------------------------------------------------ Auftakt
+// Kurz und ruhig: Licht geht an, der Zeitstrahl zeichnet sich von 2022 nach
+// 2026, die Exponate blenden der Reihe nach ein. Kein Effekt-Overload.
+const T = {
+  aufbau: [2.6, 5.6],
+  licht: [0, 0.1],
+  strips: [7.8, 0.7],
+  linie: [7.9, 1.3],
+  schwellen: [7.9, 0.9],
+  exponate: [8.1, 1.8],
+  unlock: 9.9
+};
+// Die Splitter-Fassung nimmt sich Zeit für vier Schritte nacheinander
+Object.assign(T, EINSTIEG === 'fragmente'
+  ? { decke: [7.2, 1.6], farbe: [8.8, 2.6], strips: [10.7, 0.7], linie: [10.8, 1.2], schwellen: [10.8, 0.9], stuecke: [11.2, 1.8], unlock: 13.2 }
+  : { decke: [99, 1], farbe: [99, 1], stuecke: [99, 1] });
+let started = false, unlocked = false, introT = 0, paused = false;
+let noLockMode = false;
+
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+const easeInOut = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+function stagger(k, i, n, spread = 0.55) {
+  if (n <= 1) return k;
+  const d = (i / (n - 1)) * spread;
+  return THREE.MathUtils.clamp((k - d) / (1 - spread), 0, 1);
+}
+function stageK(name) {
+  const [t0, dur] = T[name];
+  return THREE.MathUtils.clamp((introT - t0) / dur, 0, 1);
+}
+
+function applyIntro() {
+  applyAufbau(stageK('aufbau'));
+
+  const kStrips = easeInOut(stageK('strips'));
+  stripMeshes.forEach((s2, i) => {
+    const k = stagger(kStrips, i, stripMeshes.length, 0.2);
+    s2.visible = k > 0;
+    s2.material.color.copy(s2.material.userData.glow).multiplyScalar(k);
+  });
+
+  const kLinie = easeInOut(stageK('linie'));
+  lineClip.constant = -THREE.MathUtils.lerp(zLineStart, HALL.zEnd, kLinie);
+
+  const kSchwellen = easeInOut(stageK('schwellen'));
+  schwellenItems.forEach(m => { m.opacity = (m.userData.final ?? 1) * kSchwellen; });
+
+  if (EINSTIEG === 'fragmente') stueckeSetzen();
+  else {
+    const kExp = stageK('exponate');
+    stations.forEach((st, i) => {
+      st.setK(easeOut(stagger(kExp, i, stations.length, 0.6)));
+    });
+  }
+}
+
+function finishIntro() {
+  if (unlocked) return;
+  unlocked = true;
+  // Qualitäts-Probe frisch starten: nur In-World-Frames zählen
+  fpsProbe = 0;
+  fpsBuf.length = 0;
+  const hint = document.getElementById('hint');
+  hint.style.opacity = 1;
+  setTimeout(() => { hint.style.opacity = 0; }, 7000);
+  document.getElementById('aim').style.display = 'block';
+  setTimeout(() => {
+    console.info('[werkstatt] Rundgang: Ø ' + Math.round(window.__gallery.getFPS()) + ' fps, Pixel-Ratio '
+      + curPR.toFixed(2) + ', Anpassungsstufe ' + adaptStep);
+  }, 12000);
+}
+
+// Nach dem Ausklingen Transparenz einfrieren: spart Sortierkosten im Rundgang.
+let sealed = false;
+function sealMaterials() {
+  if (sealed) return;
+  sealed = true;
+  for (const st of stations) {
+    for (const m of st.mats) {
+      if ((m.userData.final ?? 1) >= 1) m.transparent = false;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ Eingaben
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const resume = document.getElementById('resume');
+let everLocked = false;
+controls.addEventListener('lock', () => { everLocked = true; paused = false; resume.style.display = 'none'; });
+controls.addEventListener('unlock', () => {
+  for (const k in keys) keys[k] = false;
+  if (!started) return;
+  if (!noLockMode) { paused = true; resume.style.display = 'flex'; }
+});
+document.addEventListener('pointerlockerror', () => {
+  if (everLocked) {
+    paused = true;
+    resume.style.display = 'flex';
+    return;
+  }
+  noLockMode = true;
+  paused = false;
+  resume.style.display = 'none';
+  console.warn('[werkstatt] Pointer-Lock nicht verfügbar, Maus-Ziehen aktiv.');
+});
+resume.addEventListener('click', e => {
+  if (e.target.tagName === 'A') return; // Link zur lesbaren Seite durchlassen
+  controls.lock();
+});
+
+// Aktionen nur mit der Primärtaste und mit kurzem Cooldown gegen
+// Doppel-Auslösung (z. B. Doppelklick öffnet sonst zwei Tabs).
+let lastActionT = 0;
+function runAction(obj) {
+  if (aussenAktiv) return;
+  const now = performance.now();
+  if (now - lastActionT < 350) return;
+  lastActionT = now;
+  obj.userData.action.run();
+}
+
+// Fallback: Blick per Maus-Ziehen, falls Pointer-Lock scheitert
+let dragging = false, lastX = 0, lastY = 0, dragDist = 0;
+let lastPtrX = window.innerWidth / 2, lastPtrY = window.innerHeight / 2;
+let yaw = 0, pitch = 0;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  if (!started || controls.isLocked) return;
+  dragging = true; dragDist = 0; lastX = e.clientX; lastY = e.clientY;
+  const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+  yaw = eu.y; pitch = eu.x;
+});
+addEventListener('pointerup', e => {
+  // Klick ohne Ziehen zaehlt im No-Lock-Modus als Aktivierung
+  if (e.button === 0 && dragging && noLockMode && unlocked && !paused && dragDist < 6) {
+    const ndc = new THREE.Vector2(
+      (e.clientX / window.innerWidth) * 2 - 1,
+      -(e.clientY / window.innerHeight) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+    const hit = raycaster.intersectObjects(clickables, false)[0];
+    if (hit && hit.distance < 9.5 && hit.object.userData.action) runAction(hit.object);
+  }
+  dragging = false;
+});
+addEventListener('pointermove', e => {
+  lastPtrX = e.clientX; lastPtrY = e.clientY;
+  if (!dragging || controls.isLocked) return;
+  dragDist += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
+  yaw -= (e.clientX - lastX) * 0.0031;
+  pitch -= (e.clientY - lastY) * 0.0031;
+  pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
+  lastX = e.clientX; lastY = e.clientY;
+  camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+});
+
+// Klick im PointerLock: gegen die Klick-Objekte casten (BAUANLEITUNG 5.3),
+// so springt man z. B. direkt aus der Welt in den Future City Walk.
+document.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  if (!unlocked || paused || !controls.isLocked) return;
+  if (aimed && aimed.userData.action) runAction(aimed);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) clock.getDelta();
+  if (document.hidden) for (const k in keys) keys[k] = false;
+});
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const startBtn = document.getElementById('enterBtn');
+startBtn.addEventListener('click', () => {
+  if (!texturesReady || started) return;
+  started = true;
+  document.getElementById('start').style.opacity = 0;
+  document.getElementById('start').style.transition = 'opacity 1.1s ease';
+  setTimeout(() => { document.getElementById('start').style.display = 'none'; }, 1150);
+  document.getElementById('fader').style.opacity = 0;
+  try { controls.lock(); } catch (e) { noLockMode = true; }
+});
+
+// ------------------------------------------------------------ Laden & Warmup
+// Die Huelle laeuft komplett mit Platzhaltern; gewartet wird nur auf den
+// GPU-Warmup (Texturen hochladen, Shader kompilieren), nicht auf echte Assets.
+const loadbar = document.querySelector('#loadbar i');
+let texturesReady = false;
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+warmTex.forEach(t => { t.anisotropy = maxAniso; });
+
+const gpuQueue = [];
+warmTex.forEach(t => gpuQueue.push(() => renderer.initTexture(t)));
+gpuQueue.push(() => renderer.compile(scene, camera));
+gpuQueue.push(() => composer.render());
+gpuQueue.push(() => {
+  texturesReady = true;
+  loadbar.style.width = '100%';
+  startBtn.disabled = false;
+  startBtn.textContent = 'Eintreten →';
+  // Falls der CDN-Watchdog schon "Keine Verbindung" gemeldet hatte (CDN war
+  // nur langsam): Fusszeile wieder herstellen.
+  if (window.__origFoot) {
+    const foot = document.querySelector('#start .foot');
+    if (foot) foot.textContent = window.__origFoot;
+  }
+});
+const queueTotal = gpuQueue.length;
+
+// Direktstart sichtbar machen: bei file:// (oder unerreichbarer exponate.json)
+// eine ruhige Hinweiszeile auf dem Startbildschirm, statt nur Konsole.
+{
+  let hinweis = '';
+  if (location.protocol === 'file:') {
+    hinweis = 'Direktstart per Datei: Bilder bleiben Platzhalter. Mit Bildern läuft die Werkstatt über die Domain oder einen lokalen Server.';
+  } else if (DATA_FALLBACK_AKTIV) {
+    hinweis = '';
+  }
+  if (hinweis) {
+    const note = document.createElement('p');
+    note.style.cssText = 'margin-top:22px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:10.5px;letter-spacing:.06em;color:var(--soft);max-width:54ch;line-height:1.8;text-transform:uppercase;';
+    note.textContent = hinweis;
+    const startEl = document.getElementById('start');
+    startEl.insertBefore(note, startEl.querySelector('.foot'));
+  }
+}
+
+// Laeuft der Tab im Hintergrund, feuert kein requestAnimationFrame; damit die
+// Seite trotzdem fertig laedt, uebernimmt dann ein Interval das Abarbeiten.
+setInterval(() => {
+  if (gpuQueue.length && document.hidden) gpuQueue.shift()();
+}, 120);
+
+// --------------------------------------------------------------------- Blick
+const fwd = new THREE.Vector3();
+const ndcTmp = new THREE.Vector2();
+let aimed = null;
+const aimEl = document.getElementById('aim');
+const actionEl = document.getElementById('action');
+let lastHud = '';
+
+// --------------------------------------------------------------- Hauptschleife
+const clock = new THREE.Clock();
+const vel = new THREE.Vector3();
+const prevPos = new THREE.Vector3();
+const fpsBuf = [];
+let adaptStep = 0, fpsProbe = 0, frameNo = 0;
+renderer.info.autoReset = false;
+
+// Ziel-Pixel-Ratio aus aktueller DPR und Anpassungsstufe berechnen
+// Qualitätsstufen von voll (0) bis sparsam. Es geht nur abwärts, nie wieder hoch.
+// pr: Pixel je Bildpunkt, aa: Kantenglättung, bloom: Lichtschein.
+const STUFEN = [
+  { pr: 1.5, aa: 4, bloom: true },
+  { pr: 1.25, aa: 4, bloom: true },
+  { pr: 1.0, aa: 2, bloom: true },
+  { pr: 1.0, aa: 0, bloom: true },
+  { pr: 1.0, aa: 0, bloom: false },
+  { pr: 0.85, aa: 0, bloom: false },
+  { pr: 0.7, aa: 0, bloom: false }
+];
+let gpuName = '';
+try {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  gpuName = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+} catch (e) { /* ohne Namen geht es auch */ }
+function prFor() {
+  return Math.min(window.devicePixelRatio || 1, STUFEN[adaptStep].pr);
+}
+function stufeSetzen(n, merken) {
+  adaptStep = Math.max(0, Math.min(STUFEN.length - 1, n));
+  const st = STUFEN[adaptStep];
+  bloom.enabled = st.bloom;
+  [composer.renderTarget1, composer.renderTarget2].forEach(r => {
+    if (r.samples !== st.aa) { r.samples = st.aa; r.dispose(); }
+  });
+  curPR = prFor();
+  syncSizes();
+  if (merken) { try { localStorage.setItem('werkstatt-stufe', String(adaptStep)); } catch (e) { /* nur eine Bequemlichkeit */ } }
+}
+// Startstufe: fest vorgegeben (?stufe=3), vom letzten Besuch (eine Stufe höher, um neu zu prüfen)
+// oder nach Grafikchip. Eingebaute Intel-Grafik beginnt gleich sparsamer, damit schon der Einstieg läuft.
+{
+  const wunsch = parseInt(new URLSearchParams(location.search).get('stufe'), 10);
+  let start = 0;
+  if (/intel|swiftshader|llvmpipe|basic render/i.test(gpuName) && !/arc/i.test(gpuName)) start = 2;
+  try {
+    const alt = parseInt(localStorage.getItem('werkstatt-stufe'), 10);
+    if (alt >= 0) start = Math.max(start, alt - 1);
+  } catch (e) { /* dann eben ohne */ }
+  if (wunsch >= 0) start = wunsch;
+  stufeSetzen(start, false);
+}
+const stufeFest = new URLSearchParams(location.search).get('stufe') !== null;
+let schlechteFenster = 0;
+
+function tick() {
+  requestAnimationFrame(tick);
+  frameNo++;
+  if (gpuQueue.length) {
+    gpuQueue.shift()();
+    if (!texturesReady) loadbar.style.width = Math.round(12 + 84 * (1 - gpuQueue.length / queueTotal)) + '%';
+  }
+  if (!started) {
+    // Hinter dem opaken Veil wird nicht gemessen, nur sparsam gerendert.
+    const every = !texturesReady ? 4 : 8;
+    if (frameNo % every !== 0) return;
+  } else if (paused && frameNo % 6 !== 0) {
+    return;
+  }
+  renderer.info.reset();
+  let dt = Math.min(clock.getDelta(), 0.05);
+  if (paused) dt = 0;
+  stationenTick(dt);
+
+  if (dt > 0) {
+    fpsBuf.push(dt);
+    if (fpsBuf.length > 90) fpsBuf.shift();
+  }
+  const t = clock.elapsedTime;
+
+  if (started && introT < T.unlock + 1.2) {
+    introT += dt;
+    applyIntro();
+    if (!unlocked && introT >= T.unlock) finishIntro();
+    if (!sealed && introT >= T.unlock + 0.6) sealMaterials();
+  }
+
+  if (unlocked && !aussenAktiv && dt > 0) {
+    const speed = 3.1;
+    const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    const dreh = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
+    if (dreh) camera.rotateOnWorldAxis(HOCH, dreh * 1.5 * dt);
+    const iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    vel.x = THREE.MathUtils.damp(vel.x, ix * speed, 9, dt);
+    vel.z = THREE.MathUtils.damp(vel.z, iz * speed, 9, dt);
+    prevPos.copy(camera.position);
+    controls.moveRight(vel.x * dt);
+    controls.moveForward(vel.z * dt);
+    if (!inBounds(camera.position.x, prevPos.z)) camera.position.x = prevPos.x;
+    if (!inBounds(camera.position.x, camera.position.z)) camera.position.z = prevPos.z;
+    camera.position.y = EYE;
+
+    // Blick hebt das angeschaute Exponat hervor (Gaze aus der Basis-Engine).
+    // Ohne Pointer-Lock zielt der freie Mauszeiger statt der Bildschirmmitte,
+    // damit Anzeige und Klick dasselbe Objekt meinen.
+    if (noLockMode) {
+      ndcTmp.set((lastPtrX / window.innerWidth) * 2 - 1, -(lastPtrY / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(ndcTmp, camera);
+      if (aimEl.style.display !== 'none') aimEl.style.display = 'none';
+    } else {
+      camera.getWorldDirection(fwd);
+      raycaster.set(camera.position, fwd);
+    }
+    const hit = raycaster.intersectObjects(gazeTargets, false)[0];
+    const hitSt = hit ? hit.object.userData.st : null;
+    for (const st of stations) {
+      const target = st === hitSt ? 1 : 0;
+      st.gaze = THREE.MathUtils.damp(st.gaze, target, 4, dt);
+      if (st.gaze < 0.004 && target === 0) continue;
+      for (const m of st.imgMats) m.color.setScalar(1 + 0.07 * st.gaze);
+      for (const m of st.haloMats) m.opacity = m.userData.maxOp * (0.72 + 0.28 * st.gaze) * st.k;
+    }
+
+    // Handlungs-Hinweis fuer Klickbares in Reichweite
+    if (hit && hit.object.userData.action && hit.distance < 9.5) {
+      aimed = hit.object;
+    } else {
+      const chit = raycaster.intersectObjects(clickables, false)[0];
+      aimed = (chit && chit.distance < 9.5) ? chit.object : null;
+    }
+    const hud = aimed && !aussenAktiv ? aimed.userData.action.hud() : '';
+    if (hud !== lastHud) {
+      lastHud = hud;
+      aimEl.classList.toggle('on', !!hud);
+      actionEl.style.opacity = hud ? 1 : 0;
+      if (hud) actionEl.textContent = hud;
+    }
+
+    // Ruhiges Nachleben: der Zeitstrahl atmet minimal
+    lineMat.color.setHex(0xb49a62).multiplyScalar(1.0 + 0.05 * Math.sin(t * 1.4));
+  }
+
+  updateMirrors();
+
+  // Qualitätsanpassung in bis zu zwei Stufen, nie anheben (aus der Basis-Engine).
+  // Gemessen wird erst im freien Rundgang: hinter dem Veil ist die Szene fast
+  // leer, eine Messung dort würde die Anpassung fälschlich abschalten.
+  // Laufende Anpassung: Schon im Einstieg und während des ganzen Rundgangs wird gemessen.
+  // Maßstab ist das mittlere Bild eines Fensters (Median), damit ein einzelner Hänger nichts auslöst.
+  // Zwei schwache Fenster nacheinander senken die Qualität um eine Stufe.
+  if (!stufeFest && adaptStep < STUFEN.length - 1 && started && dt > 0 && document.visibilityState === 'visible' && (unlocked || introT > 3.6)) {
+    fpsProbe += dt;
+    if (fpsProbe > 1.3 && fpsBuf.length >= 40) {
+      const sortiert = fpsBuf.slice().sort((a, b) => a - b);
+      const median = sortiert[sortiert.length >> 1];
+      if (median > 1 / 50) schlechteFenster++; else schlechteFenster = 0;
+      if (schlechteFenster >= 2) {
+        // Bei sehr wenigen Bildern gleich zwei Stufen, sonst dauert der Weg nach unten zu lang
+        stufeSetzen(adaptStep + (median >= 0.045 ? 2 : 1), true);
+        console.info('[werkstatt] Qualität angepasst, Stufe', adaptStep, ', Pixel-Ratio', curPR.toFixed(2));
+        schlechteFenster = 0;
+      }
+      fpsProbe = 0;
+      fpsBuf.length = 0;
+    }
+  }
+
+  composer.render();
+}
+tick();
+
+function updateMirrors() {
+  /* kein Spiegelboden mehr */
+}
+
+// -------------------------------------------------------------------- Diverses
+addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  // DPR-Wechseln (Zoom, Monitor) in beide Richtungen folgen,
+  // die Adaptions-Senkung (adaptStep) aber beibehalten.
+  curPR = prFor();
+  syncSizes();
+});
+
+window.__gallery = {
+  get state() { return !started ? (texturesReady ? 'ready' : 'loading') : (unlocked ? 'free' : 'intro'); },
+  enter() { texturesReady = true; startBtn.disabled = false; startBtn.click(); },
+  hideChrome() {
+    ['fader', 'start', 'hint', 'resume'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+  },
+  skipIntro() {
+    if (!started) this.enter();
+    this.hideChrome();
+    introT = T.unlock + 2.1;
+    applyIntro();
+    finishIntro();
+    sealMaterials();
+  },
+  setPose(x, z, yawDeg = 0, pitchDeg = 0) {
+    camera.position.set(x, EYE, z);
+    camera.quaternion.setFromEuler(new THREE.Euler(
+      THREE.MathUtils.degToRad(pitchDeg), THREE.MathUtils.degToRad(yawDeg), 0, 'YXZ'));
+  },
+  setIntroTime(t2) { if (!started) this.enter(); this.hideChrome(); paused = true; introT = t2; applyIntro(); },
+  capture(scale = 0.7, quality = 0.85) {
+    updateMirrors();
+    renderer.info.reset();
+    composer.render();
+    const src = renderer.domElement;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(src.width * scale);
+    cv.height = Math.round(src.height * scale);
+    cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', quality);
+  },
+  getFPS() { return fpsBuf.length / Math.max(fpsBuf.reduce((a, b) => a + b, 0), 1e-6); },
+  info() {
+    return {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      fps: Math.round(this.getFPS()),
+      pos: camera.position.toArray().map(v => +v.toFixed(2)),
+      state: this.state,
+      exponate: stations.length,
+      klickbar: clickables.length
+    };
+  },
+  _: { scene, camera, stations, clickables, gazeTargets, schwellen, HALL, DATA, hemi, innenLights, lineMat, raycaster },
+  // Verifikation: was wuerde ein Klick aus der aktuellen Pose treffen?
+  probeAim() {
+    camera.getWorldDirection(fwd);
+    raycaster.set(camera.position, fwd);
+    const hit = raycaster.intersectObjects(clickables, false)[0];
+    if (!hit || hit.distance >= 9.5) return null;
+    return { hud: hit.object.userData.action.hud(), dist: +hit.distance.toFixed(2) };
+  }
+};
+
+// Verifikations-Hooks: __shot rendert synchron (unabhaengig von RAF, auch in
+// hidden Tabs) und liefert ein JPEG als DataURL; __bench misst mit gl.finish().
+window.__shot = function (opts = {}) {
+  // In hidden Tabs meldet das Fenster 0x0; fuer die Verifikation eine feste Groesse erzwingen.
+  if (renderer.domElement.width === 0 || renderer.domElement.height === 0) {
+    const w2 = window.innerWidth || 1280, h2 = window.innerHeight || 720;
+    camera.aspect = w2 / h2;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w2, h2);
+    composer.setSize(w2, h2);
+    bloom.setSize(Math.ceil(w2 * curPR / 2), Math.ceil(h2 * curPR / 2));
+  }
+  if (!started) { window.__gallery.enter(); window.__gallery.hideChrome(); }
+  if (opts.t !== undefined) {
+    introT = opts.t;
+    applyIntro();
+    if (opts.t >= T.unlock) { finishIntro(); sealMaterials(); }
+  } else if (!unlocked) {
+    window.__gallery.skipIntro();
+  }
+  if (opts.x !== undefined || opts.z !== undefined || opts.yaw !== undefined || opts.pitch !== undefined) {
+    window.__gallery.setPose(opts.x ?? 0, opts.z ?? 8.5, opts.yaw ?? 0, opts.pitch ?? 0);
+  }
+  updateMirrors();
+  renderer.info.reset();
+  composer.render();
+  const src = renderer.domElement;
+  const scale = opts.scale ?? 0.66;
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(src.width * scale);
+  cv.height = Math.round(src.height * scale);
+  cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', opts.quality ?? 0.82);
+};
+window.__bench = function (frames = 60) {
+  const gl = renderer.getContext();
+  composer.render(); gl.finish();
+  const t0 = performance.now();
+  for (let i = 0; i < frames; i++) composer.render();
+  gl.finish();
+  return { msPerFrame: +((performance.now() - t0) / frames).toFixed(2), frames };
+};
+
+// Diagnose-Overlay: Shift+G oder #debug in der Adresse
+let dbgEl = null, dbgTimer = null;
+function toggleDebug(force) {
+  const on = force !== undefined ? force : !dbgEl;
+  if (on && !dbgEl) {
+    dbgEl = document.createElement('div');
+    dbgEl.style.cssText = 'position:fixed;left:10px;top:10px;z-index:60;color:#2fbf9c;font:12px Consolas,monospace;background:rgba(22,18,12,.7);padding:6px 10px;border-radius:3px;pointer-events:none';
+    document.body.appendChild(dbgEl);
+    dbgTimer = setInterval(() => {
+      let film = '';
+      try {
+        const v = videoSchirme.find(x => x.playing && x.el);
+        if (v && v.el.getVideoPlaybackQuality) { const q = v.el.getVideoPlaybackQuality(); film = ' · Film: ' + q.droppedVideoFrames + ' von ' + q.totalVideoFrames + ' Bildern verloren'; }
+      } catch (e) { /* nur Anzeige */ }
+      dbgEl.textContent = Math.round(window.__gallery.getFPS()) + ' fps · PR ' + curPR.toFixed(2) +
+        ' · Stufe ' + adaptStep + ' · ' + renderer.info.render.calls + ' calls · ' + innerWidth + 'x' + innerHeight + ' · ' + gpuName.slice(0, 70) + film;
+    }, 500);
+  } else if (!on && dbgEl) {
+    clearInterval(dbgTimer);
+    dbgEl.remove();
+    dbgEl = null;
+  }
+}
+if (location.hash.indexOf('debug') !== -1 || new URLSearchParams(location.search).get('fps')) toggleDebug(true);
+addEventListener('hashchange', () => toggleDebug(location.hash.indexOf('debug') !== -1));
+addEventListener('keydown', e => { if (e.code === 'KeyG' && e.shiftKey && !e.repeat) toggleDebug(); });
+
+console.info('[werkstatt] Begehbare Werkstatt bereit —', stations.length, 'Stationen,', clickables.length, 'klickbare Objekte, Weg bis z =', HALL.zEnd.toFixed(1));
+}
+</script>
+</body>
+</html>
