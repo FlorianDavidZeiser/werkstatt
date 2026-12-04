@@ -720,7 +720,7 @@ camera.rotation.order = 'YXZ';
 const controls = new PointerLockControls(camera, document.body);
 
 // ------------------------------------------------------------------- Lichter
-const WEICH = new URLSearchParams(location.search).get('licht') === 'weich';
+const WEICH = new URLSearchParams(location.search).get('licht') !== 'alt';
 // Helles, warmes Raumlicht; die Werkstattlampen setzen Akzente.
 const HEMI_MAX = WEICH ? 2.75 : 2.4;
 const hemi = new THREE.HemisphereLight(0xfff4e4, 0xb9a88e, 0);
