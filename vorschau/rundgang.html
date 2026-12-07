@@ -3745,19 +3745,18 @@ if (TEXTSTART) {
   z2.innerHTML = 'Gehen und drehen mit den Pfeiltasten.<br>Umschauen mit Maus oder Touchpad.<br>Klick oder Enter öffnet ein Stück, Esc gibt die Maus frei.';
   const z3 = document.createElement('p'); z3.style.cssText = 'margin:14px 0 0;font-weight:700;';
   z3.textContent = 'Klick, um loszugehen';
-  // ===================================================== Der Raum wacht auf
-  // Durch 2022 bis 2025 bleibt der Raum still. An der Schwelle zu 2026 wacht er auf:
-  // Aus dem ungebauten Teil kommen Splitter und schreiben eine Frage in die Luft.
-  // Daraus wird ein Gespräch in drei Zügen. Man sieht die Leitung: Deine Worte fliegen
+  // ===================================================== Das zwölfte Stück
+  // Am Ende des Gangs, neben dem Future City Walk, hängt ein leerer Rahmen. Der Raum
+  // spricht nie von selbst. Wer will, gibt ihm ein Thema: Der Raum stellt zwei Richtungen
+  // bis 2035 in den Raum, holt passende Stücke heran und sucht im Netz ein Signal von heute.
+  // Nach der Wahl schreibt er eine Szene aus dem Jahr 2035 in den Rahmen.
+  // Man kann ihn auch einfach etwas fragen. Die Leitung ist sichtbar: Deine Worte fliegen
   // ans Ende des Gangs, dort arbeitet es, die Antwort kommt als Splitter zurück.
-  // Am Ende hängt dein Satz bei HEUTE.
   const HOLEN = _wahl.get('holen') ? _wahl.get('holen') !== '0' : VORSCHAU_NEU;
   // Adresse des Zwischendienstes bei Cloudflare. Leer: Der Raum antwortet mit Beispielen.
   const RAUM_API = '';
-  const ERÖFFNUNG = 'Was machst du heute, was du 2022 noch nicht gemacht hast?';
+  const MAX_ZUEGE = 6;
   const ENG = () => window.__handy && innerWidth < innerHeight;
-  const S03 = schwellen.find(s => s.phase && s.phase.nr === '03');
-  const WACH_Z = S03 ? S03.z - 0.8 : -38;
   const geoeffnet = window.__geoeffnet = new Set();
 
   // ------------------------------------------- Beispiele, solange kein Modell dran ist
@@ -3765,8 +3764,8 @@ if (TEXTSTART) {
     { muster: /kind|familie|schule|tochter|sohn|enkel/, stuecke: ['aus-der-zeit-gefallen', 'future-city-walk'] },
     { muster: /vertrieb|verkauf|kunde|sales|angebot|markt/, stuecke: ['ai-slop-pandemic', 'aus-der-zeit-gefallen'] },
     { muster: /entscheid|meeting|konzept|führung|fuehrung|organisation|mail|chef|büro|buero/, stuecke: ['ai-slop-pandemic', 'meeting-monster'] },
-    { muster: /fachkr|personal|arbeit|job|beruf|mitarbeit|team|azubi/, stuecke: ['aus-der-zeit-gefallen', 'meeting-monster'] },
-    { muster: /stadt|ort|dorf|wohn|heimat|region|klima|hitze|gemeinde/, stuecke: ['sulzburg-3d', 'eine-strasse-vier-zukuenfte'] },
+    { muster: /fachkr|personal|arbeit|job|beruf|mitarbeit|team|azubi|pflege/, stuecke: ['aus-der-zeit-gefallen', 'meeting-monster'] },
+    { muster: /stadt|ort|dorf|wohn|heimat|region|klima|hitze|gemeinde|garten/, stuecke: ['sulzburg-3d', 'eine-strasse-vier-zukuenfte'] },
     { muster: /\b(ki|ai|gpt|chatgpt|claude|llm)\b|modell|fortschritt|schnell|bild|tempo|technik|prompt/, stuecke: ['salmon', 'uhren'] },
     { muster: /zukunft|szenari|foresight|2030|2035|trend|wandel|strateg/, stuecke: ['future-city-walk', 'eine-strasse-vier-zukuenfte'] }
   ];
@@ -3780,35 +3779,37 @@ if (TEXTSTART) {
     'sulzburg-3d': 'Ein echter Ort aus offenen Daten, mit Blick auf Hitze im Jahr 2040.',
     'eine-strasse-vier-zukuenfte': 'Eine Straße, viermal 2035. Nur die Systeme sind andere.'
   };
-  const beispiel = verlauf => {
-    const besucher = verlauf.filter(v => v.wer === 'besucher');
-    if (besucher.length >= 2) {
-      const t = besucher[besucher.length - 1].text;
-      return { antwort: '', frage: '', stuecke: [], karte: {
-        schild: t.length > 140 ? t.slice(0, 138) + ' …' : t,
-        gemacht: 'Rückblick, Signal, ein Blick nach 2030',
-        waswaerewenn: ['Was wäre, wenn es genau andersherum kommt?', 'Was wäre, wenn das schon 2027 Alltag ist?'],
-        beobachten: 'Hier steht live, woran du merkst, ob sich dein Signal verstärkt.' },
-        signal: { titel: 'Hier steht live eine aktuelle Meldung zu deinem Thema', quelle: 'Vorschau', datum: '', url: '', satz: 'Das Modell sucht sie im Netz und nennt die Quelle.' } };
-    }
-    const f = ' ' + (besucher[0] ? besucher[0].text : '').toLowerCase() + ' ';
+  const beispielStuecke = text => {
+    const f = ' ' + String(text || '').toLowerCase() + ' ';
     const b = BEISPIELE.find(x => x.muster.test(f));
     const ids = (b ? b.stuecke : ['salmon', 'future-city-walk']).filter(id => !geoeffnet.has(id)).concat(b ? b.stuecke : []).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
-    return { antwort: '', frage: 'Wenn das so weitergeht: Wie sieht das bei dir 2030 aus?', stuecke: ids.map(id => ({ id, satz: SAETZE[id] || '' })) };
+    return ids.map(id => ({ id, satz: SAETZE[id] || '' }));
   };
-  const raumSprechen = verlauf => {
+  const beispiel = (schritt, k) => {
+    if (schritt === 'signal') return { signal: { titel: 'Hier steht live eine aktuelle Meldung zu deinem Thema', quelle: 'Vorschau', datum: '', url: '', satz: 'Das Modell sucht sie im Netz und nennt die Quelle.' } };
+    if (schritt === 'szene') return { titel: k.thema + ', ' + k.richtung.titel.replace(/^Wenn\b/, 'wenn'), zeit: 'Dienstag, 13. März 2035, 18:40 Uhr', szene: 'Hier steht live eine Szene aus dem Jahr 2035. Das Modell schreibt sie aus deinem Thema, der Richtung, die du gewählt hast, und dem Signal von heute. Eine Figur, ein Tag, eine Sache, die anders ist, und etwas, das hakt.', waswaerewenn: 'Hier steht eine Frage, die eine Annahme der Szene umdreht.' };
+    const t = k.verlauf[k.verlauf.length - 1].text;
+    if (/\?\s*$/.test(t)) return { art: 'frage', antwort: 'Hier antwortet live das Modell, mit dem, was im Werkstattbuch steht.', stuecke: beispielStuecke(t).slice(0, 1), weiter: 'Oder nenn ein Thema, dann baut der Raum das zwölfte Stück.' };
+    const thema = t.replace(/[.!]+$/, '').slice(0, 60);
+    return { art: 'thema', antwort: '', thema: thema.charAt(0).toUpperCase() + thema.slice(1), richtungen: [{ titel: 'Wenn es schnell geht', satz: 'Hier steht live eine Richtung, die zu deinem Thema passt.' }, { titel: 'Wenn es keiner will', satz: 'Und hier die andere, mit genau einer anderen Annahme.' }], stuecke: beispielStuecke(t), suchbegriff: thema };
+  };
+  const notfall = schritt => schritt === 'signal' ? { signal: null }
+    : schritt === 'szene' ? { fehler: true }
+    : { art: 'ende', antwort: 'Der Raum ist gerade nicht erreichbar. Die Stücke sind trotzdem alle da.' };
+  // Ein Schritt beim Zwischendienst: eingabe, signal oder szene
+  const raumFragen = (schritt, k) => {
     const t0 = performance.now();
-    const fertig = (d, extra) => Object.assign({ antwort: '', frage: '', stuecke: [], karte: null, signal: null, ausnahme: false }, d, extra, { ms: performance.now() - t0 });
+    const fertig = (d, extra) => Object.assign({}, d, extra, { ms: performance.now() - t0 });
     if (RAUM_API) {
       const ctrl = new AbortController();
-      const uhr = setTimeout(() => ctrl.abort(), 45000);
-      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verlauf, geoeffnet: [...geoeffnet], ausnahme_verbraucht: !!gs.ausnahme }), signal: ctrl.signal })
+      const uhr = setTimeout(() => ctrl.abort(), schritt === 'eingabe' ? 30000 : 40000);
+      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ schritt }, k)), signal: ctrl.signal })
         .then(r => r.ok ? r.json() : Promise.reject(r.status))
         .then(d => fertig(d, { live: true }))
-        .catch(() => fertig(beispiel(verlauf), { live: false, fehler: true }))
+        .catch(() => fertig(notfall(schritt), { live: false, fehler: true }))
         .finally(() => clearTimeout(uhr));
     }
-    return new Promise(res => setTimeout(() => res(fertig(beispiel(verlauf), { live: false })), 1500 + Math.random() * 1200));
+    return new Promise(res => setTimeout(() => res(fertig(beispiel(schritt, k), { live: false })), schritt === 'signal' ? 4000 : 1500 + Math.random() * 1200));
   };
 
   // ------------------------------------------------------------- Zeit und Plan
@@ -3822,16 +3823,18 @@ if (TEXTSTART) {
   leiste.style.cssText = 'position:fixed;left:50%;bottom:58px;transform:translateX(-50%);z-index:13;display:none;flex-direction:column;align-items:center;gap:6px;padding:14px 24px 10px;background:rgba(22,18,12,.72);border-radius:3px;color:#F1EEE7;';
   const feld = document.createElement('input');
   feld.type = 'text'; feld.maxLength = 200; feld.autocomplete = 'off'; feld.spellcheck = false; feld.enterKeyHint = 'send';
-  feld.placeholder = 'Ein Wort reicht';
   feld.style.cssText = feldStil;
   const feldKlein = document.createElement('div');
   feldKlein.style.cssText = 'font:400 10px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#B49A62;margin-top:2px;';
-  feldKlein.textContent = window.__handy ? 'Senden antwortet' : 'Enter antwortet · Weitergehen lässt es';
+  feldKlein.textContent = window.__handy ? 'Senden schickt es ab' : 'Enter schickt es ab · Weitergehen lässt es';
   leiste.append(feld, feldKlein);
   document.body.appendChild(leiste);
   if (window.__handy) { leiste.style.bottom = 'auto'; leiste.style.top = '12vh'; }
-  const leisteAuf = () => {
-    feld.placeholder = gs.phase === 'erwacht' ? (window.__handy ? 'Eine Sache. Oder eine Frage.' : 'Eine Sache genügt. Oder frag den Raum etwas.') : 'Ein Satz genügt';
+  const leisteAuf = absicht => {
+    if (absicht !== undefined) gs.absicht = absicht;
+    feld.placeholder = gs.absicht === 'bauen' ? (window.__handy ? 'Ein Thema. Ein Wort reicht.' : 'Ein Thema für das zwölfte Stück. Ein Wort reicht.')
+      : gs.absicht === 'fragen' ? 'Deine Frage an den Raum'
+      : (window.__handy ? 'Ein Thema oder eine Frage' : 'Ein Thema für das zwölfte Stück. Oder frag den Raum etwas.');
     leiste.style.display = 'flex';
     for (const k in keys) keys[k] = false;
     if (!window.__handy) setTimeout(() => feld.focus(), 40);
@@ -3851,12 +3854,12 @@ if (TEXTSTART) {
   fragKnopf.type = 'button'; fragKnopf.textContent = 'Frag den Raum';
   fragKnopf.style.cssText = 'position:fixed;right:18px;bottom:16px;z-index:12;display:none;font:inherit;font-size:.95rem;color:#F1EEE7;background:rgba(22,18,12,.55);border:0;border-radius:3px;padding:10px 14px;text-decoration:underline;text-underline-offset:5px;';
   document.body.appendChild(fragKnopf);
-  fragKnopf.addEventListener('click', e => { e.stopPropagation(); if (gs.phase === 'erwacht' || gs.phase === 'wartet') { leisteAuf(); feld.focus(); } else wecken(); });
+  fragKnopf.addEventListener('click', e => { e.stopPropagation(); raumOeffnen(''); });
   addEventListener('keydown', e => {
     if (!HOLEN || e.code !== 'KeyF' || e.repeat || !unlocked || losOffen || paused || kinoFilm || aussenAktiv || holFlug) return;
     if (document.activeElement === feld) return;
     e.preventDefault();
-    if (gs.phase === 'erwacht' || gs.phase === 'wartet') leisteAuf(); else wecken();
+    raumOeffnen('');
   });
 
   // ------------------------------------------------------------- Anzeige
@@ -3951,8 +3954,10 @@ if (TEXTSTART) {
       let y = pad;
       for (const z of zeilen) {
         if (!z.lh) { y += z.abstand; continue; }
-        ctx.font = z.f; ctx.fillStyle = z.c;
-        ctx.shadowColor = 'rgba(240,207,142,.55)'; ctx.shadowBlur = 22;
+        ctx.font = z.f;
+        ctx.fillStyle = 'rgba(10,8,5,0.85)'; ctx.shadowColor = 'rgba(10,8,5,0.95)'; ctx.shadowBlur = 34;
+        ctx.fillText(z.l, w / 2, y); ctx.fillText(z.l, w / 2, y);
+        ctx.fillStyle = z.c; ctx.shadowColor = 'rgba(240,207,142,.55)'; ctx.shadowBlur = 22;
         ctx.fillText(z.l, w / 2, y);
         y += z.lh;
       }
@@ -3966,7 +3971,7 @@ if (TEXTSTART) {
   const GROSS = '600 64px "IBM Plex Sans", sans-serif', KLEIN = '400 44px "IBM Plex Sans", sans-serif', MONO = '400 34px "IBM Plex Mono", monospace';
   const textPunkt = (t, o) => { o.set((Math.random() - 0.5) * t.b * 0.9, (Math.random() - 0.5) * t.h * 0.8, 0); return t.mesh.localToWorld(o); };
   const texte = [];
-  const textWeg = t => { t.ziel = 0; t.weg = true; };
+  const textWeg = t => { t.ziel = 0; t.weg = true; const j = clickables.indexOf(t.mesh); if (j >= 0) clickables.splice(j, 1); };
 
   // ------------------------------------------------------------- Tafeln der Stücke
   const hauptBild = st => { const m = st.imgMats[0]; return m ? st.group.children.find(c => c.material === m) : null; };
@@ -4052,247 +4057,477 @@ if (TEXTSTART) {
     actionEl.style.opacity = 0; lastHud = '';
   };
 
-  // ------------------------------------------------------------- Das Gespräch
+  // ------------------------------------------------------------- Wege im Raum
+  // Wie weit ist es von p in Richtung dir bis kurz vor eine Wand?
+  const freieWeite = (p, dir) => {
+    const q = new THREE.Vector3();
+    for (let s = 0.25; s <= 12; s += 0.25) {
+      q.copy(p).addScaledVector(dir, s);
+      if (q.z < HALL.zEnd + 0.3 || q.z > HALL.zStart - 0.3 || Math.abs(q.x) > halfWAt(q.z) - 0.3) return s - 0.25;
+    }
+    return 12;
+  };
+  const imRaum = pos => {
+    pos.z = THREE.MathUtils.clamp(pos.z, HALL.zEnd + 1.0, HALL.zStart - 1.0);
+    const hw = halfWAt(pos.z) - 0.95; pos.x = THREE.MathUtils.clamp(pos.x, -hw, hw);
+    return pos;
+  };
+
+  // ------------------------------------------------------------- Gesprächszustand
   let tippRing = null;
-  const gs = { phase: 'schlaf', verlauf: [], stand: new THREE.Vector3(), blick: new THREE.Vector3(), anfrage: null, antwort: null, rausSeit: 0, t0: 0, endSchild: null };
+  const gs = {
+    phase: 'ruhe', verlauf: [], stand: new THREE.Vector3(), blick: new THREE.Vector3(0, 0, -1), absicht: '',
+    zuege: 0, ausnahme: false, antwort: null, letzte: null, rausSeit: 0, bautSeit: 0, t0: 0, schritt: 'eingabe',
+    thema: '', richtungen: [], suchbegriff: '', signal: null, signalFertig: false, signalAnfrage: null, richtung: null, szene: null, stueck: null
+  };
   const ankerSetzen = () => {
     camera.getWorldDirection(gs.blick); gs.blick.y = 0;
     if (gs.blick.lengthSq() < 1e-6) gs.blick.set(0, 0, -1);
     gs.blick.normalize();
     gs.stand.copy(camera.position); gs.stand.y = 0;
   };
-  const textVorDir = (teile) => {
+  // Schrift vor dem Besucher, nie hinter einer Wand
+  const textHin = (teile, o = {}) => {
     const eng = ENG();
-    const t = schriftTafel(teile, eng ? 2.3 : 2.9);
-    const p = gs.stand.clone().addScaledVector(gs.blick, eng ? 3.0 : 3.4); p.y = eng ? 2.45 : 2.6;
+    const wunsch = o.dist || (eng ? 3.0 : 3.4);
+    const d = Math.max(1.4, Math.min(wunsch, freieWeite(gs.stand, gs.blick) - 0.4));
+    const t = schriftTafel(teile, (o.breite || (eng ? 2.3 : 2.9)) * Math.min(1, d / wunsch));
+    const p = gs.stand.clone().addScaledVector(gs.blick, d); p.y = o.y || (eng ? 2.25 : 2.5);
     t.mesh.position.copy(p);
     t.mesh.rotation.y = Math.atan2(gs.blick.x, gs.blick.z) + Math.PI;
     t.mesh.updateMatrixWorld(true);
     texte.push(t);
     return t;
   };
-  function wecken() {
-    if (!raumWach || gs.phase === 'erwacht' || gs.phase === 'raus' || gs.phase === 'wartet') return;
-    ankerSetzen();
-    gs.verlauf = [{ wer: 'raum', text: ERÖFFNUNG }];
-    gs.phase = 'erwacht';
+  const kurzSagen = text => {
+    if (gs.phase === 'ruhe' || gs.phase === 'fertig') ankerSetzen();
+    const t = textHin([{ t: text, f: KLEIN, c: '#E9DFC9', lh: 58 }]);
+    t.ziel = 1;
+    bald(6, () => textWeg(t));
+  };
+
+  // ------------------------------------------------------------- Der Rahmen
+  // Ein eigenes Stück am Ende des Gangs, links neben dem Future City Walk.
+  const RX = -4.85, RW = 2.6, RH = 2.2, RY = 2.15;
+  const rahmenSt = (() => {
+    const g = new THREE.Group();
+    g.position.set(RX, 0, HALL.zEnd + 0.19);
+    g.visible = false;
+    building.add(g);
+    const st = { ex: { id: 'der-raum', titel: 'Der Raum' }, group: g, mats: [], haloMats: [], imgMats: [], gaze: 0, k: 0, holBlitz: 0 };
+    st.setK = k => {
+      st.k = k;
+      g.visible = k > 0.002;
+      for (const m of st.mats) m.opacity = (m.userData.final ?? 1) * k;
+      for (const m of st.haloMats) m.opacity = m.userData.maxOp * 0.72 * k * (1 + 2.4 * st.holBlitz);
+    };
+    return st;
+  })();
+  const LEER_TEXT = 'Ein Experiment: Dieses Stück baut der Raum live, mit deinem Thema. Er ist dafür mit einem Sprachmodell verbunden und kennt die anderen elf Stücke. Manchmal trifft er, manchmal nicht. Hier wird nichts gespeichert.';
+  const leerTextur = () => canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#15120e'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(217,185,120,0.06)'; ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 46) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    const pad = 96;
+    ctx.textBaseline = 'top';
+    let y = 150;
+    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#B49A62';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.fillText('DEZEMBER 2026 · NOCH LEER', pad, y); y += 70;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = '600 78px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#F1EEE7';
+    ctx.fillText('Das zwölfte Stück', pad, y); y += 130;
+    ctx.font = '400 42px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#CFC6B4';
+    for (const z of wrapLines(ctx, LEER_TEXT, w - pad * 2)) { ctx.fillText(z, pad, y); y += 60; }
+  }, 1380, 1168);
+  const rahmenPanel = addPanel(rahmenSt, RW, RH, leerTextur(), 0, RY, { haloOp: 0.3, dunkel: true });
+  const rahmenZiel = { mesh: rahmenPanel.img, b: RW, h: RH };
+  const leseBlatt = document.createElement('div');
+  leseBlatt.style.cssText = 'position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,8,6,.93);padding:4vw;';
+  const leseBild = document.createElement('img');
+  leseBild.style.cssText = 'max-width:96vw;max-height:84vh;box-shadow:0 0 40px rgba(0,0,0,.5);';
+  const leseZu = document.createElement('div');
+  leseZu.textContent = 'Tippen schließt';
+  leseZu.style.cssText = 'font:400 11px "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#B49A62;';
+  leseBlatt.append(leseBild, leseZu);
+  document.body.appendChild(leseBlatt);
+  let leseSeit = 0;
+  // Der Klick, der das Blatt geöffnet hat, schließt es nicht gleich wieder
+  leseBlatt.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - leseSeit > 450) leseBlatt.style.display = 'none'; });
+  rahmenPanel.img.userData.action = {
+    hud: () => gs.phase === 'wahl' ? 'Wähl eine Richtung' : gs.phase === 'offen' || gs.phase === 'raus' || gs.phase === 'baut' ? 'Das zwölfte Stück' : gs.stueck ? 'Das zwölfte Stück · lesen' : 'Das zwölfte Stück bauen',
+    run: () => {
+      if (gs.phase === 'wahl' || gs.phase === 'offen' || gs.phase === 'raus' || gs.phase === 'baut') return;
+      if (!gs.stueck) { raumOeffnen('bauen', true); return; }
+      if (window.__handy) { leseBild.src = gs.stueck.tex.image.toDataURL('image/png'); leseBlatt.style.display = 'flex'; leseSeit = performance.now(); }
+      else zumRahmen(true);
+    }
+  };
+  clickables.push(rahmenPanel.img);
+  {
+    const { tex, aspect } = leuchtSchrift('Der Raum');
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false });
+    fadeMat(rahmenSt, mat, 0.95);
+    const hw = Math.min(2.2, aspect * 0.78);
+    const kopf = new THREE.Mesh(new THREE.PlaneGeometry(hw, hw / aspect), mat);
+    kopf.position.set(0, RY + RH / 2 + 0.4, 0.01);
+    rahmenSt.group.add(kopf);
+  }
+  let rahmenChips = [];
+  const chipsSetzen = liste => {
+    for (const c of rahmenChips) {
+      rahmenSt.group.remove(c);
+      let j = clickables.indexOf(c); if (j >= 0) clickables.splice(j, 1);
+      j = gazeTargets.indexOf(c); if (j >= 0) gazeTargets.splice(j, 1);
+      j = rahmenSt.mats.indexOf(c.material); if (j >= 0) rahmenSt.mats.splice(j, 1);
+      c.geometry.dispose(); if (c.material.map) c.material.map.dispose(); c.material.dispose();
+    }
+    rahmenChips = [];
+    const gap = 0.06, w = (RW - gap * (liste.length - 1)) / liste.length;
+    liste.forEach((c, i) => {
+      const tex = chipTexture(c.label, c.opts);
+      const h = w * tex.image.height / tex.image.width;
+      const mesh = addChip(rahmenSt, -RW / 2 + w / 2 + i * (w + gap), RY - RH / 2 - 0.08 - h / 2, w, c.label, Object.assign({}, c.opts, { tex, action: c.action }));
+      mesh.material.opacity = rahmenSt.k;
+      rahmenChips.push(mesh);
+    });
+  };
+  const ANFANGS_CHIPS = [
+    { label: 'Stück bauen', opts: { sub: 'mit deinem Thema' }, action: { hud: () => 'Das zwölfte Stück bauen', run: () => raumOeffnen('bauen', true) } },
+    { label: 'Frag den Raum', opts: { sub: 'über die Werkstatt' }, action: { hud: () => 'Den Raum etwas fragen', run: () => raumOeffnen('fragen', true) } }
+  ];
+  chipsSetzen(ANFANGS_CHIPS);
+  // Wo man vor dem Rahmen steht
+  // zum Wählen steht man weiter weg, zum Lesen nah davor
+  const rahmenStand = lesen => {
+    const eng = ENG();
+    const p = lesen ? new THREE.Vector3(RX + 0.25, EYE, HALL.zEnd + (eng ? 4.9 : 2.8)) : new THREE.Vector3(RX + 1.1, EYE, HALL.zEnd + (eng ? 6.2 : 5.4));
+    const blick = new THREE.Vector3(RX - p.x, 0, HALL.zEnd - p.z).normalize();
+    return { p, blick };
+  };
+  const zumRahmen = lesen => {
+    const { p } = rahmenStand(lesen);
+    if (camera.position.distanceTo(p) < 0.3) return;
+    const blick = new THREE.Vector3(RX, lesen ? RY - 0.05 : RY - 0.25, HALL.zEnd);
+    const zielQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p, blick, HOCH));
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ, t: 0, dauer: 1.2 + camera.position.distanceTo(p) / 16 };
+    vel.set(0, 0, 0);
+    actionEl.style.opacity = 0; lastHud = '';
+  };
+
+  // Ist der Dienst da? Sonst bleibt der Rahmen weg.
+  let raumWach = HOLEN && !RAUM_API;
+  let rahmenK = 0;
+  if (HOLEN && RAUM_API) {
+    fetch(RAUM_API.replace(/\/$/, '') + '/status').then(r => r.ok ? r.json() : null).then(d => {
+      raumWach = !!(d && d.an);
+      if (raumWach && window.__handy && unlocked && !losOffen) fragKnopf.style.display = 'block';
+    }).catch(() => { raumWach = false; });
+  }
+
+  // ------------------------------------------------------------- Das Stück im Rahmen
+  const stueckTextur = (d, sig) => {
+    const W = 1380, H = 1168, pad = 74, maxW = W - pad * 2;
+    const heute = new Date();
+    const datum = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
+    const fuss = d.live ? 'LIVE GESCHRIEBEN VON ' + modellName(d.modell).toUpperCase() + ' · EIN EXPERIMENT' : 'VORSCHAU · NOCH NICHT VERBUNDEN';
+    const m = document.createElement('canvas').getContext('2d');
+    let bloecke, s = 1;
+    const bauen = s => {
+      const b = [];
+      const dazu = (text, gewicht, gr, c, lh, vor, mono) => {
+        if (!text) return;
+        const f = (mono ? '500 ' : gewicht + ' ') + Math.round(gr * s) + 'px ' + (mono ? '"IBM Plex Mono", monospace' : '"IBM Plex Sans", sans-serif');
+        m.font = f;
+        b.push({ f, c, lh: lh * s, vor: vor * s, zeilen: wrapLines(m, text, maxW) });
+      };
+      dazu('DAS ZWÖLFTE STÜCK · ' + datum, 0, 26, PAL.cSoft, 36, 0, true);
+      dazu(d.titel, 600, 50, PAL.cInk, 60, 16);
+      dazu(String(d.zeit || '').toUpperCase(), 0, 26, PAL.cAccent, 36, 18, true);
+      dazu(d.szene, 400, 40, PAL.cInk, 54, 10);
+      if (sig && sig.titel) {
+        dazu('SIGNAL VON HEUTE', 0, 24, PAL.cAccent, 34, 30, true);
+        dazu(sig.titel, 600, 32, PAL.cInk, 42, 4);
+        dazu([sig.quelle, sig.datum].filter(Boolean).join(' · ').toUpperCase(), 0, 22, PAL.cSoft, 32, 2, true);
+        dazu(sig.satz, 400, 31, PAL.cInk, 42, 2);
+      }
+      if (d.waswaerewenn) { dazu('WAS WÄRE, WENN', 0, 24, PAL.cAccent, 34, 26, true); dazu(d.waswaerewenn, 400, 33, PAL.cInk, 44, 2); }
+      dazu(fuss, 0, 20, PAL.cSoft, 30, 28, true);
+      return b;
+    };
+    const hoehe = b => pad * 2 + b.reduce((n, x) => n + x.vor + x.zeilen.length * x.lh, 0);
+    do { bloecke = bauen(s); s -= 0.04; } while (hoehe(bloecke) > H && s > 0.6);
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'top';
+      let y = Math.max(pad, (h - hoehe(bloecke)) / 2 + pad);
+      for (const b of bloecke) {
+        y += b.vor; ctx.font = b.f; ctx.fillStyle = b.c;
+        for (const z of b.zeilen) { ctx.fillText(z, pad, y); y += b.lh; }
+      }
+    }, W, H);
+    return tex;
+  };
+  const bildSichern = () => {
+    if (!gs.stueck) return;
+    const l = document.createElement('a');
+    l.href = gs.stueck.tex.image.toDataURL('image/png');
+    l.download = 'Das zwölfte Stück.png';
+    document.body.appendChild(l); l.click(); l.remove();
+  };
+  const stueckSetzen = (d, sig) => {
+    const tex = stueckTextur(d, sig);
+    const alt = rahmenPanel.imgMat.map;
+    rahmenPanel.imgMat.map = tex; rahmenPanel.imgMat.needsUpdate = true;
+    if (alt && gs.stueck) alt.dispose();
+    gs.stueck = { tex, titel: d.titel, signal: sig };
+    rahmenSt.holBlitz = 1;
+    chipsSetzen([
+      { label: 'Sichern', opts: { sub: 'als Bild' }, action: { hud: () => 'Das Stück als Bild sichern', run: bildSichern } },
+      sig && sig.url ? { label: 'Signal', opts: { extern: true, sub: 'öffnet extern' }, action: linkAction(sig.url, 'Signal von heute') } : null,
+      { label: 'Neues Stück', opts: { sub: 'anderes Thema' }, action: { hud: () => 'Ein neues Stück bauen', run: () => raumOeffnen('bauen', true) } }
+    ].filter(Boolean));
+  };
+
+  // ------------------------------------------------------------- Zwei Richtungen
+  const richtungTafel = (r, i, pos, rotY, breite) => {
+    const W = 1000, pad = 56, maxW = W - pad * 2;
+    const fT = '600 58px "IBM Plex Sans", sans-serif', fS = '400 42px "IBM Plex Sans", sans-serif', fF = '500 26px "IBM Plex Mono", monospace';
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = fT; const tl = wrapLines(m, r.titel, maxW);
+    m.font = fS; const sl = wrapLines(m, r.satz, maxW);
+    const H = Math.ceil(pad + tl.length * 68 + 16 + sl.length * 54 + 30 + 30 + pad - 8);
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.fillStyle = 'rgba(20,16,11,0.96)'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(217,185,120,0.8)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
+      ctx.textBaseline = 'top';
+      let y = pad;
+      ctx.font = fT; ctx.fillStyle = '#F6EBD3'; ctx.shadowColor = 'rgba(240,207,142,.55)'; ctx.shadowBlur = 18;
+      for (const z of tl) { ctx.fillText(z, pad, y); y += 68; }
+      ctx.shadowBlur = 0; y += 16;
+      ctx.font = fS; ctx.fillStyle = '#E2D8C3';
+      for (const z of sl) { ctx.fillText(z, pad, y); y += 54; }
+      y += 30;
+      ctx.font = fF; ctx.fillStyle = '#D9B978';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+      ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · DIESE RICHTUNG', pad, y);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    }, W, H);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite * H / W), mat);
+    mesh.renderOrder = 7;
+    mesh.position.copy(pos); mesh.rotation.y = rotY; mesh.updateMatrixWorld(true);
+    scene.add(mesh);
+    mesh.userData.action = { hud: () => r.titel, run: () => richtungWaehlen(i) };
+    clickables.push(mesh); gazeTargets.push(mesh);
+    const t = { mesh, mat, k: 0, ziel: 0, tempo: 1.6, b: breite, h: breite * H / W, richtung: i };
+    texte.push(t);
+    return t;
+  };
+  const richtungenBauen = liste => {
+    const eng = ENG();
+    const wunsch = eng ? 2.9 : 2.7;
+    const d = Math.max(1.5, Math.min(wunsch, freieWeite(gs.stand, gs.blick) - 0.9));
+    const s = d / wunsch;
+    const quer = new THREE.Vector3(-gs.blick.z, 0, gs.blick.x);
+    const rotY = Math.atan2(gs.blick.x, gs.blick.z) + Math.PI;
+    return liste.slice(0, 2).map((r, i) => {
+      const p = gs.stand.clone().addScaledVector(gs.blick, d);
+      if (eng) p.y = i === 0 ? 1.78 : 1.08;
+      else { p.addScaledVector(quer, (i === 0 ? -0.72 : 0.72) * s); p.y = 1.5; }
+      return richtungTafel(r, i, p, rotY, 1.3 * s);
+    });
+  };
+
+  // ------------------------------------------------------------- Stücke herbeiholen
+  const tafelnHolen = (liste, weit) => {
+    const wahl = [];
+    for (const s of (liste || [])) {
+      const st = stations.find(o => o.ex && o.ex.id === s.id);
+      if (st && wahl.length < 2 && !wahl.some(w => w.st === st)) wahl.push({ st, satz: String(s.satz || '').slice(0, 200) });
+    }
+    const eng = ENG();
+    if (weit) wahl.splice(1);
+    const w0 = weit ? (eng ? 58 : 50) : (eng ? 52 : 36);
+    const R = weit ? (eng ? 3.4 : 4.2) : (eng ? 3.3 : 4.4);
+    const richtung = w => gs.blick.clone().applyAxisAngle(HOCH, -THREE.MathUtils.degToRad(w));
+    // Die Seite mit mehr Platz zuerst
+    const winkel = [w0, -w0].sort((a, b) => freieWeite(gs.stand, richtung(b)) - freieWeite(gs.stand, richtung(a)));
+    const ziele = [];
+    wahl.forEach((w, i) => {
+      const dir = richtung(winkel[i]);
+      const r = Math.max(2.4, Math.min(R, freieWeite(gs.stand, dir) - 0.5));
+      const pos = imRaum(gs.stand.clone().addScaledVector(dir, r)); pos.y = 0;
+      const tf = holTafel(w.st, w.satz, pos, Math.atan2(gs.stand.x - pos.x, gs.stand.z - pos.z));
+      w.st.holBlitz = 1;
+      const weite = tf.quelle.distanceTo(pos);
+      const d = strom(120, o => o.copy(tf.quelle).add(_v.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 0.9, 0)), o => tafelPunkt(tf, o), 0.3 + i * 0.3, 1.1 + weite / 30);
+      bald(Math.max(0.8, d - 0.9), () => { tf.ziel = 1; });
+      ziele.push(tf);
+    });
+    return ziele;
+  };
+  // Splitter aus der Wolke am Ende fliegen zu den Zielen
+  const wolkeZu = ziele => {
+    if (!ziele.length) return;
+    for (const sp of holSp) {
+      if (sp.modus !== 'wolke' && sp.danach !== 'wolke') continue;
+      sp.ab = rz + Math.random() * 0.7;
+      sp.ziel = ziele[Math.floor(Math.random() * ziele.length)];
+      sp.dauer = 1.2 + Math.random() * 0.6;
+    }
+  };
+
+  // ------------------------------------------------------------- Ablauf
+  function raumOeffnen(absicht, vomRahmen) {
+    if (!HOLEN || !raumWach) return;
+    if (gs.phase === 'raus' || gs.phase === 'baut') return;
+    if (gs.zuege >= MAX_ZUEGE) { kurzSagen('Für heute hat der Raum genug geredet. Das zwölfte Stück bleibt hängen.'); return; }
+    if ((gs.phase === 'offen' || gs.phase === 'wahl') && !vomRahmen) { leisteAuf(absicht); return; }
     for (const t of texte) if (!t.bleibt) textWeg(t);
     tafelnZurueck();
-    schleier.style.opacity = 1;
-    bald(4.2, () => { schleier.style.opacity = 0; });
-    const t = textVorDir([{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80 }]);
-    // Splitter aus dem ungebauten Teil schreiben die Frage
-    const d = strom(380, endePunkt, o => textPunkt(t, o), 0.15, 1.9);
-    bald(Math.max(1.2, d - 0.7), () => { t.ziel = 1; });
-    bald(d + 0.3, () => { if (gs.phase === 'erwacht') leisteAuf(); });
+    if (vomRahmen) {
+      const r = rahmenStand(false);
+      gs.stand.copy(r.p).setY(0); gs.blick.copy(r.blick);
+      zumRahmen(false);
+    } else ankerSetzen();
+    gs.phase = 'offen';
+    leisteAuf(absicht);
+  }
+  function anfrageStarten(schritt) {
+    gs.schritt = schritt; gs.letzte = null; gs.t0 = performance.now();
+    leitungSetzen(1);
+    bald(1.3, () => { if (gs.phase === 'raus' || gs.phase === 'baut') leitungSetzen(2); });
+    bald(2.0, () => { if (gs.phase === 'raus' || gs.phase === 'baut') leitungSetzen(3); });
   }
   // Deine Worte fliegen ans Ende, dort arbeitet es, die Antwort kommt zurück
   function besucherSagt(text) {
-    if (gs.phase !== 'erwacht' && gs.phase !== 'wartet') return;
-    gs.verlauf.push({ wer: 'besucher', text });
-    gs.phase = 'raus'; gs.antwort = null; gs.rausSeit = rz; gs.t0 = performance.now();
+    if (gs.phase !== 'offen' && gs.phase !== 'wahl') return;
     for (const t of texte) if (!t.bleibt) textWeg(t);
-    const deine = textVorDir([{ t: '„' + text + '“', f: GROSS, c: '#F6EBD3', lh: 80 }]);
+    tafelnZurueck();
+    gs.verlauf.push({ wer: 'besucher', text });
+    gs.zuege++;
+    gs.phase = 'raus'; gs.antwort = null; gs.rausSeit = rz;
+    const deine = textHin([{ t: '„' + text + '“', f: GROSS, c: '#F6EBD3', lh: 80 }]);
     deine.ziel = 1; deine.k = 1; deine.mat.opacity = 1;
     const mitte = ENDE_P();
     bald(0.9, () => {
       textWeg(deine);
       strom(360, o => textPunkt(deine, o), endePunkt, 0, 1.6, { danach: 'wolke', mitte });
     });
-    const anfrage = gs.anfrage = raumSprechen(gs.verlauf.slice());
+    anfrageStarten('eingabe');
+    const anfrage = gs.anfrage = raumFragen('eingabe', { verlauf: gs.verlauf.slice(-8), geoeffnet: [...geoeffnet], ausnahme_verbraucht: gs.ausnahme, absicht: gs.absicht });
     anfrage.then(a => { if (gs.anfrage === anfrage) gs.antwort = a; });
-    leitungSetzen(1);
-    bald(1.3, () => { if (gs.phase === 'raus') leitungSetzen(2); });
-    bald(2.0, () => { if (gs.phase === 'raus') leitungSetzen(3); });
   }
   function antwortZeigen() {
     const a = gs.antwort;
-    gs.anfrage = null;
+    gs.antwort = null; gs.letzte = a;
     leitungSetzen(4);
     bald(1.6, () => { if (leitStufe === 4) leitungSetzen(5); });
-    if (a.antwort || a.frage) gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.frage].filter(Boolean).join(' ') });
     if (a.ausnahme) gs.ausnahme = true;
-    const schluss = String((a.karte && a.karte.schild) || '').trim();
+    const art = a.art || 'frage';
+    if (art === 'thema' && a.thema && a.richtungen && a.richtungen.length === 2) {
+      gs.thema = a.thema; gs.richtungen = a.richtungen; gs.suchbegriff = a.suchbegriff || a.thema;
+      gs.verlauf.push({ wer: 'raum', text: 'Thema: ' + a.thema + '. Zwei Richtungen: ' + a.richtungen.map(r => r.titel).join(' oder ') + '.' });
+      const teile = [{ t: a.thema, f: '600 92px "IBM Plex Sans", sans-serif', c: '#F6EBD3', lh: 108, ab: 10 }];
+      if (a.antwort) teile.push({ t: a.antwort, f: KLEIN, c: '#E9DFC9', lh: 58, ab: 10 });
+      teile.push({ t: 'ZWEI RICHTUNGEN BIS 2035 · WÄHL EINE', f: MONO, c: '#B49A62', lh: 44 });
+      const t = textHin(teile, { y: ENG() ? 2.5 : 2.5, dist: 3.0 });
+      const ri = richtungenBauen(a.richtungen);
+      const tf = tafelnHolen(a.stuecke, true);
+      wolkeZu([t, ...ri, ...tf]);
+      bald(1.3, () => { t.ziel = 1; });
+      bald(1.7, () => { for (const r of ri) r.ziel = 1; });
+      // Das Signal von heute wird gesucht, während du wählst
+      gs.signal = null; gs.signalFertig = false;
+      const suche = gs.signalAnfrage = raumFragen('signal', { thema: a.thema, suchbegriff: gs.suchbegriff })
+        .then(d => { if (gs.signalAnfrage === suche) { gs.signal = (d && d.signal) || null; gs.signalFertig = true; } return (d && d.signal) || null; });
+      gs.phase = 'wahl';
+      return;
+    }
     const teile = [];
-    if (a.antwort) teile.push({ t: a.antwort, f: KLEIN, c: '#E9DFC9', lh: 58, ab: 14 });
-    if (a.frage) teile.push({ t: a.frage, f: GROSS, c: '#F6EBD3', lh: 80 });
-    if (schluss) {
-      teile.push({ t: '„' + schluss + '“', f: GROSS, c: '#F6EBD3', lh: 80, ab: 18 });
-      teile.push({ t: 'DEINE KARTE HÄNGT JETZT AM ENDE DES GANGS', f: MONO, c: '#B49A62', lh: 44 });
-    }
+    if (a.antwort) teile.push({ t: a.antwort, f: a.antwort.length > 110 ? KLEIN : GROSS, c: '#F6EBD3', lh: a.antwort.length > 110 ? 58 : 80, ab: 16 });
+    const genug = gs.zuege >= MAX_ZUEGE;
+    if (art !== 'ende' && !genug && a.weiter) teile.push({ t: a.weiter, f: KLEIN, c: '#D9B978', lh: 58 });
+    if (genug && art !== 'ende') teile.push({ t: 'FÜR HEUTE HAT DER RAUM GENUG GEREDET', f: MONO, c: '#B49A62', lh: 44 });
     if (!teile.length) teile.push({ t: 'Dann lassen wir es dabei.', f: KLEIN, c: '#E9DFC9', lh: 58 });
-    const t = textVorDir(teile);
-    // Die Splitter aus der Wolke am Ende kommen als Antwort zurück
-    const wolke = holSp.filter(sp => sp.modus === 'wolke' || sp.danach === 'wolke');
-    const ziele = [t];
-    // Stücke dazu: lösen sich von ihren Wänden und setzen sich neben die Worte
-    const wahl = [];
-    for (const s of (a.stuecke || [])) {
-      const st = stations.find(o => o.ex && o.ex.id === s.id);
-      if (st && wahl.length < 2 && !wahl.some(w => w.st === st)) wahl.push({ st, satz: String(s.satz || '').slice(0, 200) });
-    }
-    const eng = ENG();
-    const winkel = wahl.length === 1 ? [eng ? -52 : -36] : (eng ? [-52, 52] : [-36, 36]);
-    let spaetestens = 2.2;
-    wahl.forEach((w, i) => {
-      const dir = gs.blick.clone().applyAxisAngle(HOCH, -THREE.MathUtils.degToRad(winkel[i]));
-      const pos = gs.stand.clone().addScaledVector(dir, eng ? 3.3 : 4.4); pos.y = 0;
-      const hw = halfWAt(pos.z) - 0.95; pos.x = THREE.MathUtils.clamp(pos.x, -hw, hw);
-      const tf = holTafel(w.st, w.satz, pos, Math.atan2(gs.stand.x - pos.x, gs.stand.z - pos.z));
-      w.st.holBlitz = 1;
-      const weite = tf.quelle.distanceTo(pos);
-      const d = strom(120, o => o.copy(tf.quelle).add(_v.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 0.9, 0)), o => tafelPunkt(tf, o), 0.3 + i * 0.3, 1.1 + weite / 30);
-      spaetestens = Math.max(spaetestens, d);
-      bald(Math.max(0.8, d - 0.9), () => { tf.ziel = 1; });
-      ziele.push(tf);
-    });
-    for (const sp of wolke) {
-      const z = ziele[Math.floor(Math.random() * ziele.length)];
-      sp.ab = rz + Math.random() * 0.7;
-      sp.ziel = z;
-      sp.dauer = 1.2 + Math.random() * 0.6;
-    }
+    gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.weiter].filter(Boolean).join(' ') });
+    const t = textHin(teile);
+    const tf = art === 'ende' ? [] : tafelnHolen(a.stuecke, false);
+    wolkeZu([t, ...tf]);
     bald(1.3, () => { t.ziel = 1; });
-    if (schluss) {
-      gs.phase = 'fertig';
-      bald(3.2, () => karteBauen(a, t));
-      bald(11, () => { textWeg(t); holStatus.style.opacity = 0; });
-    } else if (a.frage) {
-      gs.phase = 'wartet';
-      bald(2.4, () => { if (gs.phase === 'wartet') leisteAuf(); });
+    if (art === 'ende' || genug) {
+      gs.phase = 'ruhe';
+      bald(9, () => { textWeg(t); leitungSetzen(-1); });
     } else {
-      gs.phase = 'fertig';
-      bald(8, () => { textWeg(t); holStatus.style.opacity = 0; });
+      gs.phase = 'offen';
+      bald(2.4, () => { if (gs.phase === 'offen') leisteAuf(''); });
     }
   }
-  // Die Karte: dein Satz, was du gemacht hast, zwei Was-wäre-wenn, was du beobachten kannst,
-  // und ein Signal von heute aus dem Netz. Sie hängt am Ende des Gangs links neben dem City Walk.
-  const karteSichern = k => {
-    if (!k || !k.leinwand) return;
-    const l = document.createElement('a');
-    l.href = k.leinwand.toDataURL('image/png');
-    l.download = 'Karte aus der Werkstatt.png';
-    document.body.appendChild(l); l.click(); l.remove();
-  };
-  function karteBauen(a, von) {
-    if (gs.endSchild) {
-      const alt = gs.endSchild;
-      for (const c of alt.knoepfe || []) { const i = clickables.indexOf(c); if (i >= 0) clickables.splice(i, 1); }
-      alt.bleibt = false; textWeg(alt);
+  function richtungWaehlen(i) {
+    if (gs.phase !== 'wahl') return;
+    const r = gs.richtungen[i];
+    if (!r) return;
+    leisteZu();
+    gs.richtung = r; gs.szene = null;
+    gs.verlauf.push({ wer: 'besucher', text: 'Gewählt: ' + r.titel });
+    const mitte = new THREE.Vector3(RX + 0.2, RY, HALL.zEnd + 1.3);
+    for (const t of texte) {
+      if (t.bleibt) continue;
+      if (t.richtung === i) strom(300, o => textPunkt(t, o), o => o.copy(mitte).add(_v.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8)), 0.1, 1.9, { danach: 'wolke', mitte });
+      else if (t.ziel > 0) strom(70, o => textPunkt(t, o), endePunkt, 0, 1.6);
+      textWeg(t);
     }
-    const k = a.karte || {};
-    const sig = a.signal && a.signal.titel ? a.signal : null;
-    const heute = new Date();
-    const datum = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
-    const W = 1400, pad = 84, maxW = W - pad * 2;
-    const fMono = '500 30px "IBM Plex Mono", monospace', fGross = '600 62px "IBM Plex Sans", sans-serif';
-    const fText = '400 40px "IBM Plex Sans", sans-serif', fFett = '600 40px "IBM Plex Sans", sans-serif';
-    const m = document.createElement('canvas').getContext('2d');
-    const bloecke = [];
-    const dazu = (text, f, c, lh, vor) => { if (!text) return; m.font = f; bloecke.push({ f, c, lh, vor, zeilen: wrapLines(m, text, maxW) }); };
-    dazu('HEUTE · ' + datum, fMono, PAL.cSoft, 40, 0);
-    dazu('„' + k.schild + '“', fGross, PAL.cInk, 76, 24);
-    if (k.gemacht) { dazu('GEMACHT', fMono, PAL.cAccent, 40, 40); dazu(k.gemacht, fText, PAL.cInk, 54, 6); }
-    if (k.waswaerewenn && k.waswaerewenn.length) { dazu('WAS WÄRE, WENN', fMono, PAL.cAccent, 40, 36); for (const w of k.waswaerewenn) dazu(w, fText, PAL.cInk, 54, 10); }
-    if (k.beobachten) { dazu('ZUM BEOBACHTEN', fMono, PAL.cAccent, 40, 36); dazu(k.beobachten, fText, PAL.cInk, 54, 6); }
-    if (sig) {
-      dazu('SIGNAL VON HEUTE', fMono, PAL.cAccent, 40, 36);
-      dazu(sig.titel, fFett, PAL.cInk, 54, 6);
-      dazu([sig.quelle, sig.datum].filter(Boolean).join(' · ').toUpperCase(), fMono, PAL.cSoft, 40, 4);
-      dazu(sig.satz, fText, PAL.cInk, 54, 6);
+    tafelnZurueck();
+    const r0 = rahmenStand(true);
+    gs.stand.copy(r0.p).setY(0); gs.blick.copy(r0.blick);
+    zumRahmen(true);
+    gs.phase = 'baut'; gs.bautSeit = rz;
+    anfrageStarten('szene');
+    // Auf das Signal warten, aber nicht ewig
+    const signalDa = gs.signalFertig ? Promise.resolve(gs.signal) : Promise.race([gs.signalAnfrage || Promise.resolve(null), new Promise(res => setTimeout(() => res(null), 14000))]);
+    const t0 = performance.now();
+    const bau = gs.bau = signalDa.then(sig => raumFragen('szene', { thema: gs.thema, richtung: r, signal: sig }).then(d => Object.assign(d, { signal: sig, ms: performance.now() - t0 })));
+    bau.then(d => { if (gs.bau === bau) gs.szene = d; });
+  }
+  function szeneZeigen() {
+    const d = gs.szene;
+    gs.szene = null; gs.letzte = d;
+    leitungSetzen(4);
+    bald(1.6, () => { if (leitStufe === 4) leitungSetzen(5); });
+    if (!d || !d.szene) {
+      gs.phase = 'ruhe';
+      kurzSagen('Das Stück ist diesmal nicht entstanden. Versuch es mit einem anderen Thema.');
+      for (const sp of holSp) if (sp.modus === 'wolke' || sp.danach === 'wolke') { sp.ab = rz + Math.random() * 0.6; sp.ziel = rahmenZiel; sp.dauer = 1.4; }
+      bald(6, () => leitungSetzen(-1));
+      return;
     }
-    dazu('DER RAUM · EIN EXPERIMENT · DEZEMBER 2026', fMono, PAL.cSoft, 40, 44);
-    const H = Math.ceil(pad * 2 + bloecke.reduce((n, b) => n + b.vor + b.zeilen.length * b.lh, 0));
-    const tex = canvasTexture((ctx, w, h) => {
-      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
-      ctx.textBaseline = 'top';
-      let y = pad;
-      for (const b of bloecke) {
-        y += b.vor; ctx.font = b.f; ctx.fillStyle = b.c;
-        for (const z of b.zeilen) { ctx.fillText(z, pad, y); y += b.lh; }
-      }
-    }, W, H);
-    const breite = Math.min(2.4, 2.4 * W / H), hoehe = breite * H / W;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), mat);
-    // Die Stirnwand ist 30 cm dick, ihre Vorderseite liegt bei zEnd + 0.15
-    mesh.position.set(-4.75, Math.max(1.15 + hoehe / 2, 2.0), HALL.zEnd + 0.18);
-    scene.add(mesh);
-    const karte = { mesh, mat, k: 0, ziel: 0, tempo: 1.6, b: breite, h: hoehe, bleibt: true, leinwand: tex.image, extra: [], knoepfe: [] };
-    // Zwei Knöpfe unter der Karte, so wie unter den Stücken
-    const knopf = (label, opts, action, x, w) => {
-      const t = chipTexture(label, opts);
-      const h = w * t.image.height / t.image.width;
-      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0 });
-      const c = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
-      c.position.set(x, -hoehe / 2 - 0.08 - h / 2, 0.004);
-      c.userData.action = action;
-      mesh.add(c); clickables.push(c);
-      karte.extra.push(m); karte.knoepfe.push(c);
-    };
-    const kw = sig && sig.url ? (breite - 0.1) / 2 : Math.min(1.3, breite);
-    knopf('Karte sichern', { sub: 'als Bild' }, { hud: () => 'Karte als Bild sichern', run: () => karteSichern(karte) }, -breite / 2 + kw / 2, kw);
-    if (sig && sig.url) knopf('Signal', { extern: true, sub: 'öffnet extern' }, linkAction(sig.url, 'Signal von heute'), breite / 2 - kw / 2, kw);
-    mesh.updateMatrixWorld(true);
-    texte.push(karte);
-    gs.endSchild = karte;
-    const d = strom(260, o => textPunkt(von, o), o => textPunkt(karte, o), 0, 2.2);
-    bald(Math.max(1, d - 0.6), () => { karte.ziel = 1; });
+    gs.verlauf.push({ wer: 'raum', text: 'Das zwölfte Stück: ' + d.titel });
+    wolkeZu([rahmenZiel]);
+    bald(1.8, () => stueckSetzen(d, d.signal));
+    bald(12, () => { if (gs.phase === 'fertig') leitungSetzen(-1); });
+    gs.phase = 'fertig';
   }
-
-  // Das Schild an der Schwelle zu 2026: Der Raum ist selbst ein Stück, das jüngste.
-  let raumWach = !RAUM_API;
-  const raumSchild = (() => {
-    const W = 1024, pad = 64, maxW = W - pad * 2;
-    const fD = '700 30px "IBM Plex Mono", monospace', fT = '700 58px "IBM Plex Sans", sans-serif', fS = '400 40px "IBM Plex Sans", sans-serif';
-    const text = 'Ein Experiment: Kann ein Raum mitdenken? Ab hier ist er live mit einem Sprachmodell verbunden. Er kennt die Stücke und ein paar meiner Gedanken dazu. Manchmal trifft er, manchmal nicht. Hier wird nichts gespeichert.';
-    const m = document.createElement('canvas').getContext('2d');
-    m.font = fS; const zl = wrapLines(m, text, maxW);
-    const H = Math.ceil(pad + 34 + 20 + 66 + 20 + zl.length * 54 + pad - 10);
-    const tex = canvasTexture((ctx, w, h) => {
-      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
-      ctx.textBaseline = 'top';
-      let y = pad;
-      ctx.font = fD; ctx.fillStyle = PAL.cSoft; ctx.fillText('DEZEMBER 2026', pad, y); y += 34 + 20;
-      ctx.font = fT; ctx.fillStyle = PAL.cInk; ctx.fillText('Der Raum', pad, y); y += 66 + 20;
-      ctx.font = fS; for (const z of zl) { ctx.fillText(z, pad, y); y += 54; }
-    }, W, H);
-    const b = 1.35, h = b * H / W;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ map: tex }));
-    // Die Seitenwand ist 30 cm dick, ihre Innenseite liegt bei halfW - 0.15
-    mesh.position.set(HALL.halfW - 0.17, 1.75, (S03 ? S03.z : -37.6) + 2.4);
-    mesh.rotation.y = -Math.PI / 2;
-    scene.add(mesh);
-    return mesh;
-  })();
-  raumSchild.visible = raumWach;
-  if (RAUM_API) {
-    fetch(RAUM_API.replace(/\/$/, '') + '/status').then(r => r.ok ? r.json() : null).then(d => {
-      raumWach = !!(d && d.an);
-      raumSchild.visible = raumWach;
-      fragKnopf.dataset.aus = raumWach ? '' : '1';
-    }).catch(() => { raumWach = false; raumSchild.visible = false; });
-  }
-
-  function gesprächLassen() {
-    // Wer weitergeht, ohne zu antworten: Die Worte zerfallen und treiben zurück ins Ungebaute
+  // Wer weitergeht, lässt es: Die Worte zerfallen und treiben zurück ins Ungebaute
+  function lassen() {
     leisteZu();
     for (const t of texte) if (!t.bleibt && t.ziel > 0) {
       strom(200, o => textPunkt(t, o), endePunkt, 0, 1.8);
       textWeg(t);
     }
     tafelnZurueck();
-    gs.phase = gs.verlauf.length > 1 ? 'fertig' : 'gelassen';
-    holStatus.style.opacity = 0;
+    gs.phase = 'ruhe';
+    leitungSetzen(-1);
   }
 
   const sekunden = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
   const leitungTick = () => {
     if (leitStufe < 0) return;
-    const a = gs.antwort;
-    knoten[0].textContent = (RAUM_API ? (a && a.fehler ? 'Nicht erreichbar, Beispiel' : 'Live') : 'Vorschau, noch nicht verbunden') + ' ·';
-    const dritter = gs.verlauf.filter(v => v.wer === 'besucher').length >= 2;
-    knoten[3].textContent = (a && a.live ? modellName(a.modell) : MODELL_ANZEIGE) + (dritter ? ' + Websuche' : '');
+    const a = gs.letzte;
+    knoten[0].textContent = (RAUM_API ? (a && a.fehler ? 'Nicht erreichbar' : 'Live') : 'Vorschau, noch nicht verbunden') + ' ·';
+    knoten[1].textContent = gs.schritt === 'szene' ? 'Deine Wahl' : 'Deine Worte';
+    knoten[3].textContent = (a && a.live && a.modell ? modellName(a.modell) : MODELL_ANZEIGE) + (gs.schritt === 'szene' && gs.signal ? ' + Websuche' : '');
     const ms = a ? a.ms : performance.now() - gs.t0;
     const zeit = sekunden(ms);
     if (knoten[5].textContent !== '· ' + zeit) knoten[5].textContent = '· ' + zeit;
@@ -4302,7 +4537,7 @@ if (TEXTSTART) {
   };
 
   sonderTicks.push(dt => {
-    // Fahrt zum Stück oder dorthin, wo man am Handy hingetippt hat
+    // Fahrt zum Stück, zum Rahmen oder dorthin, wo man am Handy hingetippt hat
     if (holFlug) {
       holFlug.t += dt;
       const s = easeInOut(Math.min(1, holFlug.t / holFlug.dauer));
@@ -4328,13 +4563,21 @@ if (TEXTSTART) {
     rz += dt;
     for (let i = plan.length - 1; i >= 0; i--) if (rz >= plan[i].t) { const p = plan.splice(i, 1)[0]; p.fn(); }
 
-    // Aufwachen an der Schwelle zu 2026, einmal je Besuch
-    if (gs.phase === 'schlaf' && unlocked && !paused && !kinoFilm && !aussenAktiv && !holFlug && !lesenOffen && !terminalOffen && camera.position.z < WACH_Z) wecken();
+    // Der Rahmen ist nur da, wenn der Dienst da ist. Solange es baut, atmet er.
+    rahmenK += ((unlocked && raumWach ? 1 : 0) - rahmenK) * Math.min(1, dt * 1.5);
+    if (gs.phase === 'baut') rahmenSt.holBlitz = Math.max(rahmenSt.holBlitz, 0.35 + 0.3 * Math.sin(rz * 3.2));
+    else rahmenSt.holBlitz = Math.max(0, rahmenSt.holBlitz - dt * 0.8);
+    rahmenSt.setK(rahmenK);
+    rahmenPanel.imgMat.color.setScalar(1 + 0.25 * rahmenSt.holBlitz);
+    if (!raumWach && (gs.phase === 'offen' || gs.phase === 'wahl')) lassen();
+
     // Antwort da und die Leitung lange genug zu sehen
     if (gs.phase === 'raus' && gs.antwort && rz - gs.rausSeit > 2.4) antwortZeigen();
-    // Wer weitergeht, lässt das Gespräch
-    if ((gs.phase === 'erwacht' || gs.phase === 'wartet') && Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z) > 7) gesprächLassen();
-    if (gs.phase === 'fertig' && tafeln.some(t => t.ziel === 1) && !holFlug && Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z) > 7) { tafelnZurueck(); for (const t of texte) if (!t.bleibt) textWeg(t); }
+    if (gs.phase === 'baut' && gs.szene && !holFlug && rz - gs.bautSeit > 2.6) szeneZeigen();
+    // Wer weitergeht, lässt es
+    const weg = Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z);
+    if ((gs.phase === 'offen' || gs.phase === 'wahl') && !holFlug && weg > 7) lassen();
+    if ((gs.phase === 'ruhe' || gs.phase === 'fertig') && tafeln.some(t => t.ziel === 1) && !holFlug && weg > 7) { tafelnZurueck(); for (const t of texte) if (!t.bleibt) textWeg(t); }
     leitungTick();
 
     // Stücke an der Wand leuchten auf, wenn sie gehen oder ankommen
@@ -4349,9 +4592,12 @@ if (TEXTSTART) {
       const t = texte[i];
       t.k += (t.ziel - t.k) * Math.min(1, dt * (t.ziel ? t.tempo : 3.5));
       t.mat.opacity = t.k * 0.97;
-      if (t.extra) for (const m of t.extra) m.opacity = t.k;
       t.mesh.visible = t.k > 0.003;
-      if (t.weg && t.k < 0.004) { scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.map.dispose(); t.mat.dispose(); texte.splice(i, 1); }
+      if (t.weg && t.k < 0.004) {
+        let j = clickables.indexOf(t.mesh); if (j >= 0) clickables.splice(j, 1);
+        j = gazeTargets.indexOf(t.mesh); if (j >= 0) gazeTargets.splice(j, 1);
+        scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.map.dispose(); t.mat.dispose(); texte.splice(i, 1);
+      }
     }
     for (let i = tafeln.length - 1; i >= 0; i--) {
       const t = tafeln[i];
@@ -4407,8 +4653,17 @@ if (TEXTSTART) {
     if (holMesh.instanceColor) holMesh.instanceColor.needsUpdate = true;
     holMesh.visible = n > 0;
   });
-  // Zum Testen: window.__raum.wecken(), .sagen('…')
-  window.__raum = { wecken, sagen: t => besucherSagt(t), phase: () => gs.phase, verlauf: () => gs.verlauf, tafeln: () => tafeln.map(t => ({ id: t.st.ex.id, x: +t.g.position.x.toFixed(2), z: +t.g.position.z.toFixed(2), k: +t.k.toFixed(2), sichtbar: t.g.visible })), antwort: () => gs.antwort, karte: () => { const k = gs.endSchild; if (!k) return null; const p = k.mesh.position; return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), b: +k.b.toFixed(2), h: +k.h.toFixed(2), k: +k.k.toFixed(2), sichtbar: k.mesh.visible, inSzene: !!k.mesh.parent }; }, schild: () => ({ sichtbar: raumSchild.visible, wach: raumWach }) };
+  // Zum Testen: window.__raum.oeffnen('bauen'), .sagen('Pflege'), .waehlen(0)
+  window.__raum = {
+    oeffnen: a => raumOeffnen(a || '', true),
+    sagen: t => { if (gs.phase === 'ruhe' || gs.phase === 'fertig') raumOeffnen('', false); besucherSagt(t); },
+    waehlen: i => richtungWaehlen(i),
+    phase: () => gs.phase, verlauf: () => gs.verlauf, sichern: bildSichern,
+    tafeln: () => tafeln.map(t => ({ id: t.st.ex.id, x: +t.g.position.x.toFixed(2), z: +t.g.position.z.toFixed(2), k: +t.k.toFixed(2), sichtbar: t.g.visible })),
+    richtungen: () => texte.filter(t => t.richtung !== undefined).map(t => ({ i: t.richtung, x: +t.mesh.position.x.toFixed(2), y: +t.mesh.position.y.toFixed(2), z: +t.mesh.position.z.toFixed(2), k: +t.k.toFixed(2) })),
+    stueck: () => gs.stueck ? { titel: gs.stueck.titel, signal: !!gs.stueck.signal } : null,
+    rahmen: () => ({ k: +rahmenSt.k.toFixed(2), sichtbar: rahmenSt.group.visible, wach: raumWach, chips: rahmenChips.length })
+  };
 
   const FUEHRUNG = !HOLEN && (_wahl.get('fuehrung') ? _wahl.get('fuehrung') !== '0' : VORSCHAU_NEU);
   let fuehrungWahl = '';
