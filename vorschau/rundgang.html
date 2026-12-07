@@ -3812,7 +3812,7 @@ if (TEXTSTART) {
   leiste.style.cssText = 'position:fixed;left:50%;bottom:58px;transform:translateX(-50%);z-index:13;display:none;flex-direction:column;align-items:center;gap:6px;padding:14px 24px 10px;background:rgba(22,18,12,.72);border-radius:3px;color:#F1EEE7;';
   const feld = document.createElement('input');
   feld.type = 'text'; feld.maxLength = 200; feld.autocomplete = 'off'; feld.spellcheck = false; feld.enterKeyHint = 'send';
-  feld.placeholder = 'Deine Antwort';
+  feld.placeholder = 'Ein Wort reicht';
   feld.style.cssText = feldStil;
   const feldKlein = document.createElement('div');
   feldKlein.style.cssText = 'font:400 10px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#B49A62;margin-top:2px;';
@@ -3849,10 +3849,32 @@ if (TEXTSTART) {
   });
 
   // ------------------------------------------------------------- Anzeige
-  const holStatus = document.createElement('div');
-  holStatus.style.cssText = 'position:fixed;left:24px;bottom:22px;z-index:12;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.12em;color:#B49A62;opacity:0;transition:opacity .6s ease;pointer-events:none;text-transform:uppercase;';
-  document.body.appendChild(holStatus);
-  if (window.__handy) { holStatus.style.bottom = 'auto'; holStatus.style.top = '14px'; holStatus.style.left = '16px'; holStatus.style.right = '16px'; }
+  // Die Leitung: Deine Worte → Cloudflare → Modell → zurück. Die Stationen leuchten nacheinander auf.
+  const MODELL_ANZEIGE = 'Claude Opus 5.5';
+  const modellName = id => ({ 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5' })[id] || id || MODELL_ANZEIGE;
+  const leitung = document.createElement('div');
+  leitung.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 10px;max-width:92vw;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .6s ease;pointer-events:none;';
+  if (window.__handy) { leitung.style.bottom = 'auto'; leitung.style.top = '14px'; leitung.style.fontSize = '10px'; }
+  document.body.appendChild(leitung);
+  const knoten = ['Live', 'Deine Worte', 'Cloudflare', MODELL_ANZEIGE, 'zurück', ''].map((t, i) => {
+    const e = document.createElement('span'); e.textContent = t;
+    e.style.transition = 'color .4s ease, text-shadow .4s ease';
+    if (i > 1 && i < 5) { const pf = document.createElement('span'); pf.textContent = '→'; pf.style.color = 'rgba(180,154,98,.45)'; leitung.appendChild(pf); }
+    leitung.appendChild(e);
+    return e;
+  });
+  knoten[0].style.color = '#B49A62';
+  let leitStufe = -1;
+  const leitungSetzen = stufe => {
+    leitStufe = stufe;
+    leitung.style.opacity = stufe < 0 ? 0 : 1;
+    for (let i = 1; i <= 4; i++) {
+      const e = knoten[i], aktiv = i === stufe, vorbei = i < stufe || stufe >= 5;
+      e.style.color = aktiv ? '#F6EBD3' : (vorbei ? '#B49A62' : 'rgba(205,196,178,.32)');
+      e.style.textShadow = aktiv ? '0 0 10px rgba(240,207,142,.7)' : 'none';
+    }
+  };
+  const holStatus = { style: { set opacity(v) { if (+v === 0) leitungSetzen(-1); } } };
   const schleier = document.createElement('div');
   schleier.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity 1.1s ease;background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 26%, rgba(4,3,2,.62) 100%);';
   document.body.appendChild(schleier);
@@ -4046,7 +4068,8 @@ if (TEXTSTART) {
     tafelnZurueck();
     schleier.style.opacity = 1;
     bald(4.2, () => { schleier.style.opacity = 0; });
-    const t = textVorDir([{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80 }]);
+    const t = textVorDir(gs.schonGefragt ? [{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80 }] : [{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80, ab: 18 }, { t: 'DAS GEHT LIVE AN EIN SPRACHMODELL. HIER WIRD NICHTS GESPEICHERT UND NICHTS MITGELESEN.', f: MONO, c: '#B49A62', lh: 44 }]);
+    gs.schonGefragt = true;
     // Splitter aus dem ungebauten Teil schreiben die Frage
     const d = strom(380, endePunkt, o => textPunkt(t, o), 0.15, 1.9);
     bald(Math.max(1.2, d - 0.7), () => { t.ziel = 1; });
@@ -4067,11 +4090,15 @@ if (TEXTSTART) {
     });
     const anfrage = gs.anfrage = raumSprechen(gs.verlauf.slice());
     anfrage.then(a => { if (gs.anfrage === anfrage) gs.antwort = a; });
-    holStatus.style.opacity = 1;
+    leitungSetzen(1);
+    bald(1.3, () => { if (gs.phase === 'raus') leitungSetzen(2); });
+    bald(2.0, () => { if (gs.phase === 'raus') leitungSetzen(3); });
   }
   function antwortZeigen() {
     const a = gs.antwort;
     gs.anfrage = null;
+    leitungSetzen(4);
+    bald(1.6, () => { if (leitStufe === 4) leitungSetzen(5); });
     if (a.antwort || a.frage) gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.frage].filter(Boolean).join(' ') });
     const schluss = String(a.schluss || '').trim();
     const teile = [];
@@ -4153,11 +4180,17 @@ if (TEXTSTART) {
   }
 
   const sekunden = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
-  const statusText = () => {
+  const leitungTick = () => {
+    if (leitStufe < 0) return;
     const a = gs.antwort;
-    if (gs.phase === 'raus' && !a) return (RAUM_API ? 'Live-Abfrage läuft · ' : 'Vorschau ohne Live-Abfrage · ') + sekunden(performance.now() - gs.t0);
-    if (!a) return holStatus.textContent;
-    return (a.live ? 'Live · ' + (a.modell || 'Sprachmodell') : (a.fehler ? 'Live-Abfrage nicht erreichbar · Beispiel' : 'Vorschau · Beispielantwort')) + ' · ' + sekunden(a.ms);
+    knoten[0].textContent = (RAUM_API ? (a && a.fehler ? 'Nicht erreichbar, Beispiel' : 'Live') : 'Vorschau, noch nicht verbunden') + ' ·';
+    if (a && a.live) knoten[3].textContent = modellName(a.modell);
+    const ms = a ? a.ms : performance.now() - gs.t0;
+    const zeit = sekunden(ms);
+    if (knoten[5].textContent !== '· ' + zeit) knoten[5].textContent = '· ' + zeit;
+    knoten[5].style.color = '#B49A62';
+    if (leitStufe === 3) knoten[3].style.opacity = 0.65 + 0.35 * Math.sin(performance.now() / 260);
+    else knoten[3].style.opacity = 1;
   };
 
   sonderTicks.push(dt => {
@@ -4180,7 +4213,7 @@ if (TEXTSTART) {
     // Wer weitergeht, lässt das Gespräch
     if ((gs.phase === 'erwacht' || gs.phase === 'wartet') && Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z) > 7) gesprächLassen();
     if (gs.phase === 'fertig' && tafeln.some(t => t.ziel === 1) && !holFlug && Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z) > 7) { tafelnZurueck(); for (const t of texte) if (!t.bleibt) textWeg(t); }
-    if (holStatus.style.opacity === '1') { const s = statusText(); if (holStatus.textContent !== s) holStatus.textContent = s; }
+    leitungTick();
 
     // Stücke an der Wand leuchten auf, wenn sie gehen oder ankommen
     for (const st of stations) {
