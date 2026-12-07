@@ -3653,6 +3653,8 @@ function runAction(obj) {
   const now = performance.now();
   if (now - lastActionT < 350) return;
   lastActionT = now;
+  const st = obj.userData.st;
+  if (st && st.ex && st.ex.id && window.__geoeffnet) window.__geoeffnet.add(st.ex.id);
   obj.userData.action.run();
 }
 
@@ -3738,184 +3740,211 @@ if (TEXTSTART) {
   z2.innerHTML = 'Gehen und drehen mit den Pfeiltasten.<br>Umschauen mit Maus oder Touchpad.<br>Klick oder Enter öffnet ein Stück, Esc gibt die Maus frei.';
   const z3 = document.createElement('p'); z3.style.cssText = 'margin:14px 0 0;font-weight:700;';
   z3.textContent = 'Klick, um loszugehen';
-  // ================================================== Der Raum holt die Stücke
-  // Am Eingang fragt der Raum, was dich gerade beschäftigt. Die Antwort kommt als
-  // Bewegung: Die passenden Stücke lösen sich in Splittern von ihren Wänden, fliegen
-  // durch den Gang und setzen sich vor dir zu einer kleinen Auswahl zusammen.
-  // Gehst du weiter, fliegen sie zurück an ihren Platz.
+  // ===================================================== Der Raum wacht auf
+  // Durch 2022 bis 2025 bleibt der Raum still. An der Schwelle zu 2026 wacht er auf:
+  // Aus dem ungebauten Teil kommen Splitter und schreiben eine Frage in die Luft.
+  // Daraus wird ein Gespräch in drei Zügen. Man sieht die Leitung: Deine Worte fliegen
+  // ans Ende des Gangs, dort arbeitet es, die Antwort kommt als Splitter zurück.
+  // Am Ende hängt dein Satz bei HEUTE.
   const HOLEN = _wahl.get('holen') ? _wahl.get('holen') !== '0' : VORSCHAU_NEU;
   // Adresse des Zwischendienstes bei Cloudflare. Leer: Der Raum antwortet mit Beispielen.
   const RAUM_API = '';
+  const ERÖFFNUNG = 'Du bist gerade durch vier Jahre gegangen. Was hat sich in dieser Zeit bei dir verändert?';
+  const ENG = () => window.__handy && innerWidth < innerHeight;
+  const S03 = schwellen.find(s => s.phase && s.phase.nr === '03');
+  const WACH_Z = S03 ? S03.z - 0.8 : -38;
+  const geoeffnet = window.__geoeffnet = new Set();
+
+  // ------------------------------------------- Beispiele, solange kein Modell dran ist
   const BEISPIELE = [
-    { muster: /kind|familie|schule|tochter|sohn|enkel/, stuecke: [
-      ['aus-der-zeit-gefallen', 'Berufe verschwinden, neue entstehen. Welche deine Kinder einmal kennen werden, ist offen.'],
-      ['future-city-walk', 'Vier Städte, in denen Kinder 2035 aufwachsen könnten. Mit Stimmen, zum Zuhören.'],
-      ['data-center-guardian', 'Ein ganzes Spiel, ohne Programmiererfahrung mit KI gebaut. Am Rechner spielbar.']] },
-    { muster: /vertrieb|verkauf|kunde|sales|angebot|markt/, stuecke: [
-      ['ai-slop-pandemic', 'Was passiert, wenn jede Mail von der KI aufgeblasen wird. Im Vertrieb liest das zuerst der Kunde.'],
-      ['aus-der-zeit-gefallen', 'Berufe, die einmal selbstverständlich waren, und am Ende die Frage nach deinem.'],
-      ['future-city-walk', 'Vier Städte 2035 mit vier Logiken. Frag dich in jeder, wer dort noch kauft und wie.']] },
-    { muster: /fachkr|personal|arbeit|job|beruf|mitarbeit|team|azubi/, stuecke: [
-      ['aus-der-zeit-gefallen', 'Berufe, die einmal sicher schienen. Dann fragt es, als was du gerade arbeitest.'],
-      ['meeting-monster', 'Meetings, die Fokuszeit fressen. Wer wenig Leute hat, spürt das zuerst.'],
-      ['ai-slop-pandemic', 'In 47 Tagen verliert eine Firma ihre klaren Sätze. Es fehlen nicht Werkzeuge, sondern Leute, die kurz schreiben.']] },
-    { muster: /strateg|zukunft|szenari|foresight|2030|2035|trend|wandel|planung/, stuecke: [
-      ['future-city-walk', 'Vier ausgearbeitete Szenarien für 2035, als Weg mit Stimmen. Etwa eine halbe Stunde.'],
-      ['eine-strasse-vier-zukuenfte', 'Dieselben Szenarien, nüchterner und in 3D. Dazu Signale aus 2026.'],
-      ['aus-der-zeit-gefallen', 'Wie sich Wandel anfühlt, während man mittendrin steht. Fünf Minuten.']] },
-    { muster: /meeting|führung|fuehrung|organisation|kommunikation|mail|entscheid|chef|büro|buero/, stuecke: [
-      ['meeting-monster', 'Ein Comic über Meetings ohne Entscheidung. Am Ende mit Vorlagen zum Mitnehmen.'],
-      ['ai-slop-pandemic', 'Was aus Mails wird, wenn niemand mehr selbst kürzt. Langsam scrollen.']] },
-    { muster: /stadt|ort|dorf|wohn|heimat|region|klima|hitze|gemeinde|sulzburg/, stuecke: [
-      ['sulzburg-3d', 'Ein echter Ort aus offenen Daten, jedes Haus und jeder Baum. Mit Blick auf Hitze im Jahr 2040.'],
-      ['eine-strasse-vier-zukuenfte', 'Eine Straße, viermal 2035. Gleicher Ort, nur die Systeme sind andere.'],
-      ['future-city-walk', 'Vier Städte mit vier Logiken, zum Durchgehen.']] },
-    { muster: /\b(ki|ai|gpt|chatgpt|claude|llm)\b|modell|fortschritt|schnell|bild|tempo|technik|midjourney/, stuecke: [
-      ['salmon', 'Derselbe Prompt 2022 und 2026. Tipp ihn am Terminal selbst ein.'],
-      ['uhren', '2023 zeichnete kein Bildmodell eine andere Uhrzeit als 10:10.'],
-      ['fire-protection', 'Dasselbe Video zweimal gebaut, 2023 und 2025. Der Abstand zeigt das Tempo.']] }
+    { muster: /kind|familie|schule|tochter|sohn|enkel/, stuecke: ['aus-der-zeit-gefallen', 'future-city-walk'] },
+    { muster: /vertrieb|verkauf|kunde|sales|angebot|markt/, stuecke: ['ai-slop-pandemic', 'aus-der-zeit-gefallen'] },
+    { muster: /entscheid|meeting|konzept|führung|fuehrung|organisation|mail|chef|büro|buero/, stuecke: ['ai-slop-pandemic', 'meeting-monster'] },
+    { muster: /fachkr|personal|arbeit|job|beruf|mitarbeit|team|azubi/, stuecke: ['aus-der-zeit-gefallen', 'meeting-monster'] },
+    { muster: /stadt|ort|dorf|wohn|heimat|region|klima|hitze|gemeinde/, stuecke: ['sulzburg-3d', 'eine-strasse-vier-zukuenfte'] },
+    { muster: /\b(ki|ai|gpt|chatgpt|claude|llm)\b|modell|fortschritt|schnell|bild|tempo|technik|prompt/, stuecke: ['salmon', 'uhren'] },
+    { muster: /zukunft|szenari|foresight|2030|2035|trend|wandel|strateg/, stuecke: ['future-city-walk', 'eine-strasse-vier-zukuenfte'] }
   ];
-  const BEISPIEL_SONST = { hinweis: 'Dazu hängt hier nichts direkt. Zwei Stücke, die fast immer passen.', stuecke: [
-    ['salmon', 'Der schnellste Weg zu sehen, was sich seit 2022 verändert hat.'],
-    ['future-city-walk', 'Das größte Stück hier: vier Zukünfte für 2035, etwa eine halbe Stunde.']] };
-  const beispielFuer = frage => {
-    const f = ' ' + frage.toLowerCase() + ' ';
-    const b = BEISPIELE.find(x => x.muster.test(f)) || BEISPIEL_SONST;
-    return { hinweis: b.hinweis || '', stuecke: b.stuecke.map(([id, satz]) => ({ id, satz })) };
+  const SAETZE = {
+    'salmon': 'Derselbe Prompt 2022 und 2026. Dazwischen liegen nur vier Jahre.',
+    'uhren': '2023 zeichnete kein Bildmodell eine andere Uhrzeit als 10:10.',
+    'aus-der-zeit-gefallen': 'Berufe, die einmal selbstverständlich waren, und am Ende die Frage nach deinem.',
+    'future-city-walk': 'Vier Städte 2035 mit vier Logiken, zum Durchgehen.',
+    'ai-slop-pandemic': 'Eine Firma verliert in 47 Tagen ihre klaren Sätze.',
+    'meeting-monster': 'Meetings, die enden, ohne dass etwas entschieden ist.',
+    'sulzburg-3d': 'Ein echter Ort aus offenen Daten, mit Blick auf Hitze im Jahr 2040.',
+    'eine-strasse-vier-zukuenfte': 'Eine Straße, viermal 2035. Nur die Systeme sind andere.'
   };
-  const raumFragen = frage => {
+  const beispiel = verlauf => {
+    const besucher = verlauf.filter(v => v.wer === 'besucher');
+    if (besucher.length >= 2) {
+      const t = besucher[besucher.length - 1].text;
+      return { schluss: t.length > 140 ? t.slice(0, 138) + ' …' : t, antwort: '', frage: '', stuecke: [] };
+    }
+    const f = ' ' + (besucher[0] ? besucher[0].text : '').toLowerCase() + ' ';
+    const b = BEISPIELE.find(x => x.muster.test(f));
+    const ids = (b ? b.stuecke : ['salmon', 'future-city-walk']).filter(id => !geoeffnet.has(id)).concat(b ? b.stuecke : []).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
+    return { antwort: '', frage: 'Wenn das so weitergeht: Wie sieht das bei dir 2030 aus?', schluss: '', stuecke: ids.map(id => ({ id, satz: SAETZE[id] || '' })) };
+  };
+  const raumSprechen = verlauf => {
     const t0 = performance.now();
+    const fertig = (d, extra) => Object.assign({ antwort: '', frage: '', schluss: '', stuecke: [] }, d, extra, { ms: performance.now() - t0 });
     if (RAUM_API) {
       const ctrl = new AbortController();
-      const zeit = setTimeout(() => ctrl.abort(), 25000);
-      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ frage }), signal: ctrl.signal })
+      const uhr = setTimeout(() => ctrl.abort(), 30000);
+      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verlauf, geoeffnet: [...geoeffnet] }), signal: ctrl.signal })
         .then(r => r.ok ? r.json() : Promise.reject(r.status))
-        .then(d => ({ live: true, modell: d.modell || '', hinweis: d.hinweis || '', stuecke: Array.isArray(d.stuecke) ? d.stuecke : [], ms: performance.now() - t0 }))
-        .catch(() => Object.assign(beispielFuer(frage), { live: false, fehler: true, ms: performance.now() - t0 }))
-        .finally(() => clearTimeout(zeit));
+        .then(d => fertig(d, { live: true }))
+        .catch(() => fertig(beispiel(verlauf), { live: false, fehler: true }))
+        .finally(() => clearTimeout(uhr));
     }
-    return new Promise(res => setTimeout(() => res(Object.assign(beispielFuer(frage), { live: false, ms: performance.now() - t0 })), 1600 + Math.random() * 1000));
+    return new Promise(res => setTimeout(() => res(fertig(beispiel(verlauf), { live: false })), 1500 + Math.random() * 1200));
   };
 
-  // ------------------------------------------------ Frage am Eingang und unterwegs
-  const feldStil = 'font:inherit;font-size:1.15rem;color:#F1EEE7;background:transparent;border:0;border-bottom:1px solid rgba(241,238,231,.55);border-radius:0;padding:10px 4px;width:min(520px,82vw);text-align:center;outline:none;';
-  const frageFeld = document.createElement('input');
-  frageFeld.type = 'text'; frageFeld.maxLength = 200; frageFeld.autocomplete = 'off'; frageFeld.spellcheck = false;
-  frageFeld.placeholder = 'Ein Thema, eine Frage, ein Satz';
-  frageFeld.enterKeyHint = 'send';
-  frageFeld.style.cssText = feldStil;
-  const frageHinweis = document.createElement('p');
-  frageHinweis.style.cssText = 'margin:2px 0 0;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#B49A62;';
-  frageHinweis.textContent = RAUM_API ? 'Enter fragt live ein Sprachmodell' : 'Vorschau: Der Raum antwortet noch mit Beispielen';
-  const ohneFrage = document.createElement('button');
-  ohneFrage.type = 'button'; ohneFrage.textContent = 'Ich schaue mich einfach um';
-  ohneFrage.style.cssText = 'font:inherit;font-size:.95rem;color:#cdc4b2;background:none;border:0;padding:6px;margin-top:10px;cursor:pointer;text-decoration:underline;text-underline-offset:5px;';
-  let holAnfrage = null, holFrage = '';
-  const holFragen = text => {
-    holFrage = String(text).trim().slice(0, 200);
-    if (!holFrage) return;
-    holAnfrage = raumFragen(holFrage);
-    if (losOffen) { losGehen(); return; }
-    if (hol.aktiv) { holZurueck(); setTimeout(holStart, 900); } else holStart();
-  };
-  frageFeld.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if (e.key === 'Enter' && frageFeld.value.trim()) { e.preventDefault(); holFragen(frageFeld.value); }
-  });
-  frageFeld.addEventListener('keyup', e => e.stopPropagation());
-  ohneFrage.addEventListener('click', e => {
-    e.stopPropagation(); losGehen();
-    setTimeout(() => { if (!hol.aktiv) { holStatus.textContent = 'F · Frag den Raum'; holStatus.style.opacity = 1; setTimeout(() => { if (!hol.aktiv) holStatus.style.opacity = 0; }, 9000); } }, 1200);
-  });
+  // ------------------------------------------------------------- Zeit und Plan
+  let rz = 0;
+  const plan = [];
+  const bald = (sek, fn) => plan.push({ t: rz + sek, fn });
 
-  // Unterwegs: F öffnet eine schmale Leiste mit derselben Frage
+  // ------------------------------------------------------------- Eingabe
+  const feldStil = 'font:inherit;font-size:1.1rem;color:#F1EEE7;background:transparent;border:0;border-bottom:1px solid rgba(241,238,231,.55);border-radius:0;padding:10px 4px;width:min(480px,80vw);text-align:center;outline:none;';
   const leiste = document.createElement('div');
-  leiste.style.cssText = 'position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:13;display:none;flex-direction:column;align-items:center;gap:6px;padding:16px 26px 12px;background:rgba(22,18,12,.8);border-radius:3px;color:#F1EEE7;font-size:1.05rem;';
-  const leisteFrage = document.createElement('div'); leisteFrage.textContent = 'Was beschäftigt dich gerade?';
-  const leisteFeld = document.createElement('input');
-  leisteFeld.type = 'text'; leisteFeld.maxLength = 200; leisteFeld.autocomplete = 'off'; leisteFeld.spellcheck = false;
-  leisteFeld.style.cssText = feldStil + 'width:min(460px,80vw);font-size:1.05rem;';
-  const leisteKlein = document.createElement('div');
-  leisteKlein.style.cssText = 'font:400 10px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#B49A62;margin-top:4px;';
-  leisteKlein.textContent = 'Enter fragt · Esc schließt';
-  leiste.append(leisteFrage, leisteFeld, leisteKlein);
+  leiste.style.cssText = 'position:fixed;left:50%;bottom:58px;transform:translateX(-50%);z-index:13;display:none;flex-direction:column;align-items:center;gap:6px;padding:14px 24px 10px;background:rgba(22,18,12,.72);border-radius:3px;color:#F1EEE7;';
+  const feld = document.createElement('input');
+  feld.type = 'text'; feld.maxLength = 200; feld.autocomplete = 'off'; feld.spellcheck = false; feld.enterKeyHint = 'send';
+  feld.placeholder = 'Deine Antwort';
+  feld.style.cssText = feldStil;
+  const feldKlein = document.createElement('div');
+  feldKlein.style.cssText = 'font:400 10px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#B49A62;margin-top:2px;';
+  feldKlein.textContent = window.__handy ? 'Senden antwortet' : 'Enter antwortet · Weitergehen lässt es';
+  leiste.append(feld, feldKlein);
   document.body.appendChild(leiste);
-  if (window.__handy) { leiste.style.bottom = 'auto'; leiste.style.top = '14vh'; leisteFeld.enterKeyHint = 'send'; leisteKlein.textContent = 'Senden fragt'; }
+  if (window.__handy) { leiste.style.bottom = 'auto'; leiste.style.top = '12vh'; }
+  const leisteAuf = () => {
+    leiste.style.display = 'flex';
+    for (const k in keys) keys[k] = false;
+    if (!window.__handy) setTimeout(() => feld.focus(), 40);
+  };
+  const leisteZu = () => { leiste.style.display = 'none'; feld.value = ''; feld.blur(); };
+  const GEHTASTEN = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
+  feld.addEventListener('keydown', e => {
+    // Wer mit leerem Feld losgeht, will gehen und nicht schreiben
+    if (!feld.value && GEHTASTEN.includes(e.code)) { feld.blur(); return; }
+    e.stopPropagation();
+    if (e.key === 'Escape') { feld.blur(); return; }
+    if (e.key === 'Enter' && feld.value.trim()) { e.preventDefault(); const t = feld.value.trim().slice(0, 200); leisteZu(); besucherSagt(t); }
+  });
+  feld.addEventListener('keyup', e => { if (document.activeElement === feld) e.stopPropagation(); });
+
   const fragKnopf = document.createElement('button');
   fragKnopf.type = 'button'; fragKnopf.textContent = 'Frag den Raum';
   fragKnopf.style.cssText = 'position:fixed;right:18px;bottom:16px;z-index:12;display:none;font:inherit;font-size:.95rem;color:#F1EEE7;background:rgba(22,18,12,.55);border:0;border-radius:3px;padding:10px 14px;text-decoration:underline;text-underline-offset:5px;';
   document.body.appendChild(fragKnopf);
-  fragKnopf.addEventListener('click', e => { e.stopPropagation(); if (leiste.style.display === 'flex') { leisteZu(); return; } leiste.style.display = 'flex'; leisteFeld.focus(); });
-  const leisteZu = () => { leiste.style.display = 'none'; leisteFeld.value = ''; leisteFeld.blur(); };
-  leisteFeld.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if (e.key === 'Escape') { leisteZu(); return; }
-    if (e.key === 'Enter' && leisteFeld.value.trim()) { e.preventDefault(); const t = leisteFeld.value; leisteZu(); holFragen(t); }
-  });
-  leisteFeld.addEventListener('keyup', e => e.stopPropagation());
+  fragKnopf.addEventListener('click', e => { e.stopPropagation(); if (gs.phase === 'erwacht' || gs.phase === 'wartet') { leisteAuf(); feld.focus(); } else wecken(); });
   addEventListener('keydown', e => {
     if (!HOLEN || e.code !== 'KeyF' || e.repeat || !unlocked || losOffen || paused || kinoFilm || aussenAktiv || holFlug) return;
-    if (leiste.style.display === 'flex') return;
+    if (document.activeElement === feld) return;
     e.preventDefault();
-    for (const k in keys) keys[k] = false;
-    leiste.style.display = 'flex';
-    setTimeout(() => leisteFeld.focus(), 30);
+    if (gs.phase === 'erwacht' || gs.phase === 'wartet') leisteAuf(); else wecken();
   });
-  controls.addEventListener('unlock', leisteZu);
 
-  // ------------------------------------------------------------------- Zustand
+  // ------------------------------------------------------------- Anzeige
   const holStatus = document.createElement('div');
   holStatus.style.cssText = 'position:fixed;left:24px;bottom:22px;z-index:12;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.12em;color:#B49A62;opacity:0;transition:opacity .6s ease;pointer-events:none;text-transform:uppercase;';
   document.body.appendChild(holStatus);
   if (window.__handy) { holStatus.style.bottom = 'auto'; holStatus.style.top = '14px'; holStatus.style.left = '16px'; holStatus.style.right = '16px'; }
-  const hol = { aktiv: false, phase: '', zeit: 0, stand: new THREE.Vector3(), blick: new THREE.Vector3(), mitte: new THREE.Vector3(), tafeln: [], titel: null, antwort: null, anfrage: null, t0: 0, ende: 0 };
-  const HOL_N = 1000;
+  const schleier = document.createElement('div');
+  schleier.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity 1.1s ease;background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 26%, rgba(4,3,2,.62) 100%);';
+  document.body.appendChild(schleier);
+
+  // ------------------------------------------------------------- Splitter
+  const HOL_N = 1100;
   const holMat = splitterMaterial(); holMat.opacity = 1;
   const holMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), holMat, HOL_N);
   holMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(HOL_N * 3), 3);
   holMesh.frustumCulled = false; holMesh.visible = false; holMesh.count = 0; holMesh.renderOrder = 6;
   scene.add(holMesh);
-  const holSp = [];
+  let holSp = [];
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _v = new THREE.Vector3();
   const warmFarbe = () => (Math.random() < 0.12 ? new THREE.Color(0xe8f1ee) : new THREE.Color(0xf2d9a8)).multiplyScalar(0.45 + Math.random() * 0.55);
   const neuerSplitter = () => ({
-    modus: 'wolke', a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), t0: 0, dauer: 1, ab: -1, einblend: true,
+    modus: 'flug', a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), mitte: new THREE.Vector3(),
+    t0: 0, dauer: 1, ab: -1, ein: true, danach: '', ziel: null,
     w: 0.04 + Math.random() * 0.1, h: Math.random() < 0.5 ? 0.012 + Math.random() * 0.025 : 0.03 + Math.random() * 0.07,
     rx: Math.random() * 6.28, ry: Math.random() * 6.28, dr: (Math.random() - 0.5) * 2.4, farbe: warmFarbe(),
     phase: Math.random() * 6.28, tempo: 0.35 + Math.random() * 0.5, r: 0.35 + Math.pow(Math.random(), 0.6) * 0.75, hoch: (Math.random() - 0.5) * 1.5
   });
   const bez = (a, c, b, s, o) => { const u = 1 - s; return o.set(u * u * a.x + 2 * u * s * c.x + s * s * b.x, u * u * a.y + 2 * u * s * c.y + s * s * b.y, u * u * a.z + 2 * u * s * c.z + s * s * b.z); };
+  const bogen = sp => { sp.c.lerpVectors(sp.a, sp.b, 0.5); sp.c.y += 0.6 + Math.random() * 1.4; sp.c.x += (Math.random() - 0.5) * 1.6; };
   const wolkenPunkt = (sp, z, o) => {
-    const steig = easeInOut(THREE.MathUtils.clamp((z - sp.t0) / 1.3, 0, 1));
+    const steig = easeInOut(THREE.MathUtils.clamp((z - sp.t0) / 0.9, 0, 1));
     const w = sp.phase + z * sp.tempo;
-    o.set(hol.mitte.x + Math.cos(w) * 1.1 * sp.r, hol.mitte.y + sp.hoch * 0.7 + Math.sin(z * 0.9 + sp.phase) * 0.1, hol.mitte.z + Math.sin(w) * 0.8 * sp.r);
-    o.lerpVectors(sp.a, o, steig);
-    return steig;
+    o.set(sp.mitte.x + Math.cos(w) * 1.0 * sp.r, sp.mitte.y + sp.hoch * 0.6 + Math.sin(z * 0.9 + sp.phase) * 0.1, sp.mitte.z + Math.sin(w) * 0.7 * sp.r);
+    return o.lerpVectors(sp.a, o, steig), steig;
   };
-  const hauptBild = st => {
-    const m = st.imgMats[0];
-    return m ? st.group.children.find(c => c.material === m) : null;
+  // Ein Strom: n Splitter von Punkten der Quelle zu Punkten des Ziels
+  const strom = (n, von, zu, start, dauer, extra = {}) => {
+    let ende = 0;
+    for (let i = 0; i < n && holSp.length < HOL_N; i++) {
+      const sp = neuerSplitter();
+      von(sp.a); zu(sp.b); bogen(sp);
+      sp.dauer = dauer * (0.75 + Math.random() * 0.5);
+      sp.t0 = rz + start + Math.random() * 0.6;
+      Object.assign(sp, extra);
+      if (extra.mitte) sp.mitte = extra.mitte.clone();
+      ende = Math.max(ende, sp.t0 + sp.dauer);
+      holSp.push(sp);
+    }
+    holMesh.visible = true;
+    return ende - rz;
   };
-  const wandPunkt = (st, o) => {
-    const mesh = hauptBild(st);
-    if (mesh) mesh.getWorldPosition(o); else { st.group.getWorldPosition(o); o.y = 1.9; }
-    return o;
-  };
-  const tafelPunkt = (t, o) => {
-    // ein Punkt auf Bild oder Schild, in Weltkoordinaten
-    if (Math.random() < 0.7) o.set((Math.random() - 0.5) * t.iw, t.yBild + (Math.random() - 0.5) * t.ih, 0);
-    else o.set((Math.random() - 0.5) * t.sw, t.ySchild + (Math.random() - 0.5) * t.sh, 0);
-    return t.g.localToWorld(o);
-  };
+  const ENDE_P = () => new THREE.Vector3(0, 2.3, HALL.zEnd + 3.2);
+  const endePunkt = o => o.set((Math.random() - 0.5) * 9, 0.6 + Math.random() * 3.4, HALL.zEnd + 0.4 + Math.random() * 2.6);
 
-  // ------------------------------------------------------------------- Tafeln
+  // ------------------------------------------------------------- Schrift in der Luft
+  const schriftTafel = (teile, breite) => {
+    const W = 1800, pad = 40, maxW = W - pad * 2;
+    const m = document.createElement('canvas').getContext('2d');
+    const zeilen = [];
+    for (const t of teile) {
+      m.font = t.f;
+      for (const l of wrapLines(m, t.t, maxW)) zeilen.push({ l, f: t.f, c: t.c, lh: t.lh });
+      zeilen.push({ abstand: t.ab || 0 });
+    }
+    const H = Math.ceil(pad * 2 + zeilen.reduce((s, z) => s + (z.lh || z.abstand || 0), 0));
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      let y = pad;
+      for (const z of zeilen) {
+        if (!z.lh) { y += z.abstand; continue; }
+        ctx.font = z.f; ctx.fillStyle = z.c;
+        ctx.shadowColor = 'rgba(240,207,142,.55)'; ctx.shadowBlur = 22;
+        ctx.fillText(z.l, w / 2, y);
+        y += z.lh;
+      }
+    }, W, H);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite * H / W), mat);
+    mesh.renderOrder = 7;
+    scene.add(mesh);
+    return { mesh, mat, k: 0, ziel: 0, tempo: 1.6, b: breite, h: breite * H / W };
+  };
+  const GROSS = '600 64px "IBM Plex Sans", sans-serif', KLEIN = '400 44px "IBM Plex Sans", sans-serif', MONO = '400 34px "IBM Plex Mono", monospace';
+  const textPunkt = (t, o) => { o.set((Math.random() - 0.5) * t.b * 0.9, (Math.random() - 0.5) * t.h * 0.8, 0); return t.mesh.localToWorld(o); };
+  const texte = [];
+  const textWeg = t => { t.ziel = 0; t.weg = true; };
+
+  // ------------------------------------------------------------- Tafeln der Stücke
+  const hauptBild = st => { const m = st.imgMats[0]; return m ? st.group.children.find(c => c.material === m) : null; };
+  const wandPunkt = (st, o) => { const mesh = hauptBild(st); if (mesh) mesh.getWorldPosition(o); else { st.group.getWorldPosition(o); o.y = 1.9; } return o; };
   const holSchild = (ex, satz, fuss) => {
     const W = 1024, pad = 64, maxW = W - pad * 2;
     const fD = '700 30px "IBM Plex Mono", monospace', fT = '700 58px "IBM Plex Sans", sans-serif';
     const fS = '400 42px "IBM Plex Sans", sans-serif', fF = '700 27px "IBM Plex Mono", monospace';
     const m = document.createElement('canvas').getContext('2d');
     m.font = fT; const tl = wrapLines(m, ex.titel || '', maxW);
-    m.font = fS; const sl = wrapLines(m, satz, maxW);
+    m.font = fS; const sl = satz ? wrapLines(m, satz, maxW) : [];
     const H = Math.ceil(pad + 34 + 20 + tl.length * 66 + 16 + sl.length * 56 + 28 + 30 + pad - 18);
     const tex = canvasTexture((ctx, w, h) => {
       ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
@@ -3928,186 +3957,56 @@ if (TEXTSTART) {
     }, W, H);
     return { tex, aspect: W / H };
   };
+  const tafeln = [];
   const holTafel = (st, satz, pos, rotY) => {
     const ex = st.ex;
-    const g = new THREE.Group();
-    g.position.copy(pos); g.rotation.y = rotY;
-    scene.add(g);
+    const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = rotY; scene.add(g);
     const quelle = st.imgMats[0];
     let iw = 1.5, ih = 0.85;
     const mesh = hauptBild(st);
-    if (mesh && mesh.geometry.parameters) {
-      const a = mesh.geometry.parameters.width / mesh.geometry.parameters.height;
-      ih = iw / a; if (ih > 1.05) { ih = 1.05; iw = ih * a; }
-    }
+    if (mesh && mesh.geometry.parameters) { const a = mesh.geometry.parameters.width / mesh.geometry.parameters.height; ih = iw / a; if (ih > 1.05) { ih = 1.05; iw = ih * a; } }
     const link = (ex.medien || []).find(m => m.typ === 'link' && m.url && !String(m.url).startsWith('#'));
     const fremd = link ? (link.lesen ? leseAction(link) : linkAction(link.url, link.label)) : null;
     const KLICK = window.__handy ? 'TIPPEN' : 'KLICK';
     const fuss = (window.__handy && ex.nur_rechner) ? 'AM RECHNER SPIELEN' : KLICK + ' · ' + (link ? (link.lesen ? 'ÖFFNET HIER' : 'ÖFFNET EXTERN') : 'HINGEHEN');
     const action = fremd
-      ? { hud: () => (ex.titel || '') + (link.lesen ? ' · öffnet hier' : ' · öffnet extern'), run: () => fremd.run() }
+      ? { hud: () => (ex.titel || '') + (link.lesen ? ' · öffnet hier' : ' · öffnet extern'), run: () => { geoeffnet.add(ex.id); fremd.run(); } }
       : { hud: () => (ex.titel || '') + ' · hingehen', run: () => holHingehen(st) };
-    const yBild = 2.3;
-    const mats = [];
+    const yBild = 2.3, mats = [];
     const rahmenMat = new THREE.MeshBasicMaterial({ color: 0x14110d, transparent: true, opacity: 0 });
     const rahmen = new THREE.Mesh(new THREE.PlaneGeometry(iw + 0.08, ih + 0.08), rahmenMat);
     rahmen.position.set(0, yBild, -0.006); g.add(rahmen); mats.push([rahmenMat, 0.95]);
     const bildMat = new THREE.MeshBasicMaterial({ map: quelle ? quelle.map : null, color: quelle && quelle.map ? 0xffffff : 0x2a241c, transparent: true, opacity: 0 });
-    const bild = new THREE.Mesh(new THREE.PlaneGeometry(iw, ih), bildMat);
-    bild.position.set(0, yBild, 0); g.add(bild); mats.push([bildMat, 1]);
+    const bild = new THREE.Mesh(new THREE.PlaneGeometry(iw, ih), bildMat); bild.position.set(0, yBild, 0); g.add(bild); mats.push([bildMat, 1]);
     const { tex, aspect } = holSchild(ex, satz, fuss);
-    const sw = 1.5, sh = sw / aspect;
-    const ySchild = yBild - ih / 2 - 0.08 - sh / 2;
+    const sw = 1.5, sh = sw / aspect, ySchild = yBild - ih / 2 - 0.08 - sh / 2;
     const schildMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
-    const schild = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), schildMat);
-    schild.position.set(0, ySchild, 0.002); g.add(schild); mats.push([schildMat, 1]);
+    const schild = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), schildMat); schild.position.set(0, ySchild, 0.002); g.add(schild); mats.push([schildMat, 1]);
     bild.userData.action = action; schild.userData.action = action;
     clickables.push(bild, schild);
     g.updateMatrixWorld(true);
-    return { g, mats, st, bild, schild, iw, ih, sw, sh, yBild, ySchild, k: 0, ankunft: 0, weg: -1, schwebe: Math.random() * 6.28, basisY: pos.y };
+    const t = { g, mats, st, bild, schild, iw, ih, sw, sh, yBild, ySchild, k: 0, ziel: 0, weg: false, schwebe: Math.random() * 6.28, quelle: wandPunkt(st, new THREE.Vector3()) };
+    tafeln.push(t);
+    return t;
   };
-  const holTitel = (frage, hinweis) => {
-    const W = 2048, H = hinweis ? 300 : 190;
-    const zeile = '„' + (frage.length > 70 ? frage.slice(0, 68) + ' …' : frage) + '“';
-    const tex = canvasTexture((ctx, w, h) => {
-      ctx.clearRect(0, 0, w, h);
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      let px = 84;
-      ctx.font = '600 ' + px + 'px "IBM Plex Sans", sans-serif';
-      while (ctx.measureText(zeile).width > w - 120 && px > 40) { px -= 4; ctx.font = '600 ' + px + 'px "IBM Plex Sans", sans-serif'; }
-      ctx.shadowColor = 'rgba(240,207,142,.7)'; ctx.shadowBlur = 26; ctx.fillStyle = '#F6EBD3';
-      ctx.fillText(zeile, w / 2, 95);
-      if (hinweis) { ctx.shadowBlur = 10; ctx.font = '400 50px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#D9CDB4'; ctx.fillText(hinweis, w / 2, 228); }
-    }, W, H);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
-    const breite = window.__handy && innerWidth < innerHeight ? 2.3 : 4.4;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite * H / W), mat);
-    return { mesh, mat };
+  const tafelPunkt = (t, o) => {
+    if (Math.random() < 0.7) o.set((Math.random() - 0.5) * t.iw, t.yBild + (Math.random() - 0.5) * t.ih, 0);
+    else o.set((Math.random() - 0.5) * t.sw, t.ySchild + (Math.random() - 0.5) * t.sh, 0);
+    return t.g.localToWorld(o);
   };
-
-  // ------------------------------------------------------------------- Ablauf
-  const holStart = () => {
-    if (!holAnfrage) return;
-    if (hol.aktiv) holAufraeumen();
-    const anfrage = holAnfrage; holAnfrage = null;
-    hol.aktiv = true; hol.phase = 'wolke'; hol.zeit = 0; hol.antwort = null; hol.anfrage = anfrage; hol.t0 = performance.now();
-    camera.getWorldDirection(hol.blick); hol.blick.y = 0;
-    if (hol.blick.lengthSq() < 1e-6) hol.blick.set(0, 0, -1);
-    hol.blick.normalize();
-    hol.stand.copy(camera.position); hol.stand.y = 0;
-    hol.mitte.copy(hol.stand).addScaledVector(hol.blick, 3.4); hol.mitte.y = 1.95;
-    holSp.length = 0;
-    for (let i = 0; i < 420; i++) {
-      const sp = neuerSplitter();
-      const w = Math.random() * 6.28, r = 0.6 + Math.random() * 2.4;
-      sp.a.set(hol.mitte.x + Math.cos(w) * r, 0.02, hol.mitte.z + Math.sin(w) * r * 0.7);
-      sp.t0 = Math.random() * 0.9;
-      holSp.push(sp);
-    }
-    holMesh.visible = true;
-    holStatus.style.opacity = 1;
-    anfrage.then(ant => { if (hol.aktiv && hol.anfrage === anfrage) hol.antwort = ant; });
-  };
-  const holAusloesen = () => {
-    const ant = hol.antwort;
-    const wahl = [], schon = new Set();
-    for (const s of ant.stuecke || []) {
-      const st = stations.find(o => o.ex && o.ex.id === s.id);
-      if (!st || schon.has(s.id) || wahl.length >= 4) continue;
-      schon.add(s.id); wahl.push({ st, satz: String(s.satz || '').slice(0, 220) });
-    }
-    if (!wahl.length) { hol.antwort = Object.assign(beispielFuer(''), { live: ant.live, ms: ant.ms, modell: ant.modell }); return holAusloesen(); }
-    hol.phase = 'holen'; hol.los = hol.zeit;
-    // Am Handy im Hochformat passt nur eine Tafel ins Bild: Die anderen stehen weiter außen, man wischt zu ihnen.
-    const eng = window.__handy && innerWidth < innerHeight;
-    const n = wahl.length, R = eng ? 3.2 : 3.6;
-    const winkel = (eng ? { 1: [0], 2: [-24, 24], 3: [-38, 0, 38], 4: [-54, -18, 18, 54] } : { 1: [0], 2: [-16, 16], 3: [-30, 0, 30], 4: [-42, -14, 14, 42] })[n];
-    const quelle = new THREE.Vector3();
-    let ende = 0;
-    wahl.forEach((w, i) => {
-      const dir = hol.blick.clone().applyAxisAngle(HOCH, -THREE.MathUtils.degToRad(winkel[i]));
-      const pos = hol.stand.clone().addScaledVector(dir, R); pos.y = 0;
-      const hw = halfWAt(pos.z) - 0.95; pos.x = THREE.MathUtils.clamp(pos.x, -hw, hw);
-      const rotY = Math.atan2(hol.stand.x - pos.x, hol.stand.z - pos.z);
-      const t = holTafel(w.st, w.satz, pos, rotY);
-      wandPunkt(w.st, quelle);
-      const weite = quelle.distanceTo(_v.copy(pos).setY(1.9));
-      t.ankunft = hol.zeit + 1.5 + i * 0.35 + weite / 32;
-      t.quelle = quelle.clone();
-      w.st.holBlitz = 1;
-      hol.tafeln.push(t);
-      for (let j = 0; j < 130 && holSp.length < HOL_N; j++) {
-        const sp = neuerSplitter();
-        sp.modus = 'flug'; sp.einblend = true;
-        sp.a.copy(quelle).add(_v.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.3));
-        tafelPunkt(t, sp.b);
-        sp.c.lerpVectors(sp.a, sp.b, 0.5); sp.c.y += 1.1 + Math.random() * 1.3; sp.c.x += (Math.random() - 0.5) * 1.6;
-        sp.dauer = 1.0 + weite / 30 + Math.random() * 0.5;
-        sp.t0 = Math.max(hol.zeit + Math.random() * 0.25, t.ankunft - sp.dauer + (Math.random() - 0.5) * 0.9);
-        ende = Math.max(ende, sp.t0 + sp.dauer);
-        holSp.push(sp);
-      }
-    });
-    // Die Wolke verteilt sich auf die Tafeln
-    for (const sp of holSp) {
-      if (sp.modus !== 'wolke') continue;
-      const t = hol.tafeln[Math.floor(Math.random() * hol.tafeln.length)];
-      sp.ab = t.ankunft - 0.9 + Math.random() * 0.7;
-      sp.ziel = t;
-      sp.dauer = 0.8 + Math.random() * 0.5;
-      ende = Math.max(ende, sp.ab + sp.dauer);
-    }
-    hol.ende = ende;
-    // Darüber stehen deine eigenen Worte
-    const ti = holTitel(holFrage, ant.hinweis || '');
-    const tp = hol.stand.clone().addScaledVector(hol.blick, R + 0.15); tp.y = eng ? 3.2 : 3.45;
-    ti.mesh.position.copy(tp); ti.mesh.rotation.y = Math.atan2(hol.blick.x, hol.blick.z) + Math.PI;
-    scene.add(ti.mesh);
-    hol.titel = ti;
-  };
-  const holZurueck = () => {
-    if (!hol.aktiv || hol.phase === 'zurueck') return;
-    if (hol.phase === 'wolke') { holAufraeumen(); return; }
-    hol.phase = 'zurueck';
-    holSp.length = 0;
-    let ende = 0;
-    for (const t of hol.tafeln) {
+  const tafelnZurueck = () => {
+    for (const t of tafeln) {
+      if (t.weg) continue;
+      t.weg = true; t.ziel = 0;
       for (const o of [t.bild, t.schild]) { const i = clickables.indexOf(o); if (i >= 0) clickables.splice(i, 1); }
-      t.weg = hol.zeit;
       const weite = t.quelle.distanceTo(t.g.position);
-      t.wandAnkunft = hol.zeit + 0.9 + weite / 30;
-      t.blitzGesetzt = false;
-      for (let j = 0; j < 110 && holSp.length < HOL_N; j++) {
-        const sp = neuerSplitter();
-        sp.modus = 'flug'; sp.einblend = true;
-        tafelPunkt(t, sp.a);
-        sp.b.copy(t.quelle).add(_v.set((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.2));
-        sp.c.lerpVectors(sp.a, sp.b, 0.5); sp.c.y += 0.9 + Math.random() * 1.1; sp.c.x += (Math.random() - 0.5) * 1.4;
-        sp.t0 = hol.zeit + Math.random() * 0.35;
-        sp.dauer = 0.7 + weite / 30 + Math.random() * 0.4;
-        ende = Math.max(ende, sp.t0 + sp.dauer);
-        holSp.push(sp);
-      }
+      const d = strom(110, o => tafelPunkt(t, o), o => o.copy(t.quelle).add(_v.set((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, 0)), 0.1, 0.8 + weite / 30);
+      bald(d, () => { t.st.holBlitz = 1; });
     }
-    hol.ende = ende + 0.2;
-    holMesh.visible = true;
   };
-  function holAufraeumen() {
-    for (const t of hol.tafeln) {
-      for (const o of [t.bild, t.schild]) { const i = clickables.indexOf(o); if (i >= 0) clickables.splice(i, 1); }
-      scene.remove(t.g);
-      t.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      t.mats.forEach(([m]) => m.dispose());
-      t.schild.material.map && t.schild.material.map.dispose();
-    }
-    hol.tafeln.length = 0;
-    if (hol.titel) { scene.remove(hol.titel.mesh); hol.titel.mesh.geometry.dispose(); hol.titel.mat.map.dispose(); hol.titel.mat.dispose(); hol.titel = null; }
-    holSp.length = 0; holMesh.visible = false; holMesh.count = 0;
-    hol.aktiv = false; hol.phase = ''; hol.antwort = null; hol.anfrage = null;
-    holStatus.style.opacity = 0;
-  }
   const holHingehen = st => {
-    holZurueck();
+    tafelnZurueck();
+    for (const t of texte) if (!t.bleibt) textWeg(t);
     const ziel = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
     st.group.getWorldPosition(ziel); st.group.getWorldQuaternion(q);
     n.applyQuaternion(q); n.y = 0; n.normalize();
@@ -4120,16 +4019,149 @@ if (TEXTSTART) {
     actionEl.style.opacity = 0; lastHud = '';
   };
 
+  // ------------------------------------------------------------- Das Gespräch
+  const gs = { phase: 'schlaf', verlauf: [], stand: new THREE.Vector3(), blick: new THREE.Vector3(), anfrage: null, antwort: null, rausSeit: 0, t0: 0, endSchild: null };
+  const ankerSetzen = () => {
+    camera.getWorldDirection(gs.blick); gs.blick.y = 0;
+    if (gs.blick.lengthSq() < 1e-6) gs.blick.set(0, 0, -1);
+    gs.blick.normalize();
+    gs.stand.copy(camera.position); gs.stand.y = 0;
+  };
+  const textVorDir = (teile) => {
+    const eng = ENG();
+    const t = schriftTafel(teile, eng ? 2.3 : 2.9);
+    const p = gs.stand.clone().addScaledVector(gs.blick, eng ? 3.0 : 3.4); p.y = eng ? 2.45 : 2.6;
+    t.mesh.position.copy(p);
+    t.mesh.rotation.y = Math.atan2(gs.blick.x, gs.blick.z) + Math.PI;
+    t.mesh.updateMatrixWorld(true);
+    texte.push(t);
+    return t;
+  };
+  function wecken() {
+    if (gs.phase === 'erwacht' || gs.phase === 'raus' || gs.phase === 'wartet') return;
+    ankerSetzen();
+    gs.verlauf = [{ wer: 'raum', text: ERÖFFNUNG }];
+    gs.phase = 'erwacht';
+    for (const t of texte) if (!t.bleibt) textWeg(t);
+    tafelnZurueck();
+    schleier.style.opacity = 1;
+    bald(4.2, () => { schleier.style.opacity = 0; });
+    const t = textVorDir([{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80 }]);
+    // Splitter aus dem ungebauten Teil schreiben die Frage
+    const d = strom(380, endePunkt, o => textPunkt(t, o), 0.15, 1.9);
+    bald(Math.max(1.2, d - 0.7), () => { t.ziel = 1; });
+    bald(d + 0.3, () => { if (gs.phase === 'erwacht') leisteAuf(); });
+  }
+  // Deine Worte fliegen ans Ende, dort arbeitet es, die Antwort kommt zurück
+  function besucherSagt(text) {
+    if (gs.phase !== 'erwacht' && gs.phase !== 'wartet') return;
+    gs.verlauf.push({ wer: 'besucher', text });
+    gs.phase = 'raus'; gs.antwort = null; gs.rausSeit = rz; gs.t0 = performance.now();
+    for (const t of texte) if (!t.bleibt) textWeg(t);
+    const deine = textVorDir([{ t: '„' + text + '“', f: GROSS, c: '#F6EBD3', lh: 80 }]);
+    deine.ziel = 1; deine.k = 1; deine.mat.opacity = 1;
+    const mitte = ENDE_P();
+    bald(0.9, () => {
+      textWeg(deine);
+      strom(360, o => textPunkt(deine, o), endePunkt, 0, 1.6, { danach: 'wolke', mitte });
+    });
+    const anfrage = gs.anfrage = raumSprechen(gs.verlauf.slice());
+    anfrage.then(a => { if (gs.anfrage === anfrage) gs.antwort = a; });
+    holStatus.style.opacity = 1;
+  }
+  function antwortZeigen() {
+    const a = gs.antwort;
+    gs.anfrage = null;
+    if (a.antwort || a.frage) gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.frage].filter(Boolean).join(' ') });
+    const schluss = String(a.schluss || '').trim();
+    const teile = [];
+    if (a.antwort) teile.push({ t: a.antwort, f: KLEIN, c: '#E9DFC9', lh: 58, ab: 14 });
+    if (a.frage) teile.push({ t: a.frage, f: GROSS, c: '#F6EBD3', lh: 80 });
+    if (schluss) {
+      teile.push({ t: '„' + schluss + '“', f: GROSS, c: '#F6EBD3', lh: 80, ab: 18 });
+      teile.push({ t: 'HÄNGT JETZT AM ENDE DES GANGS, BEI HEUTE', f: MONO, c: '#B49A62', lh: 44 });
+    }
+    if (!teile.length) teile.push({ t: 'Dann lassen wir es dabei.', f: KLEIN, c: '#E9DFC9', lh: 58 });
+    const t = textVorDir(teile);
+    // Die Splitter aus der Wolke am Ende kommen als Antwort zurück
+    const wolke = holSp.filter(sp => sp.modus === 'wolke' || sp.danach === 'wolke');
+    const ziele = [t];
+    // Stücke dazu: lösen sich von ihren Wänden und setzen sich neben die Worte
+    const wahl = [];
+    for (const s of (a.stuecke || [])) {
+      const st = stations.find(o => o.ex && o.ex.id === s.id);
+      if (st && wahl.length < 2 && !wahl.some(w => w.st === st)) wahl.push({ st, satz: String(s.satz || '').slice(0, 200) });
+    }
+    const eng = ENG();
+    const winkel = wahl.length === 1 ? [eng ? -52 : -36] : (eng ? [-52, 52] : [-36, 36]);
+    let spaetestens = 2.2;
+    wahl.forEach((w, i) => {
+      const dir = gs.blick.clone().applyAxisAngle(HOCH, -THREE.MathUtils.degToRad(winkel[i]));
+      const pos = gs.stand.clone().addScaledVector(dir, eng ? 3.3 : 4.4); pos.y = 0;
+      const hw = halfWAt(pos.z) - 0.95; pos.x = THREE.MathUtils.clamp(pos.x, -hw, hw);
+      const tf = holTafel(w.st, w.satz, pos, Math.atan2(gs.stand.x - pos.x, gs.stand.z - pos.z));
+      w.st.holBlitz = 1;
+      const weite = tf.quelle.distanceTo(pos);
+      const d = strom(120, o => o.copy(tf.quelle).add(_v.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 0.9, 0)), o => tafelPunkt(tf, o), 0.3 + i * 0.3, 1.1 + weite / 30);
+      spaetestens = Math.max(spaetestens, d);
+      bald(Math.max(0.8, d - 0.9), () => { tf.ziel = 1; });
+      ziele.push(tf);
+    });
+    for (const sp of wolke) {
+      const z = ziele[Math.floor(Math.random() * ziele.length)];
+      sp.ab = rz + Math.random() * 0.7;
+      sp.ziel = z;
+      sp.dauer = 1.2 + Math.random() * 0.6;
+    }
+    bald(1.3, () => { t.ziel = 1; });
+    if (schluss) {
+      gs.phase = 'fertig';
+      bald(3.2, () => endSchildBauen(schluss, t));
+      bald(11, () => { textWeg(t); holStatus.style.opacity = 0; });
+    } else if (a.frage) {
+      gs.phase = 'wartet';
+      bald(2.4, () => { if (gs.phase === 'wartet') leisteAuf(); });
+    } else {
+      gs.phase = 'fertig';
+      bald(8, () => { textWeg(t); holStatus.style.opacity = 0; });
+    }
+  }
+  function endSchildBauen(satz, von) {
+    if (gs.endSchild) { const alt = gs.endSchild; textWeg(alt); }
+    const heute = new Date();
+    const datum = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
+    const s = schriftTafel([{ t: 'HEUTE · ' + datum, f: MONO, c: '#B49A62', lh: 46, ab: 6 }, { t: '„' + satz + '“', f: GROSS, c: '#F6EBD3', lh: 80 }], 5.2);
+    s.mesh.position.set(0, 3.55, HALL.zEnd + 5.5);
+    s.mesh.rotation.y = 0;
+    s.mesh.updateMatrixWorld(true);
+    s.bleibt = true;
+    texte.push(s);
+    gs.endSchild = s;
+    const d = strom(260, o => textPunkt(von, o), o => textPunkt(s, o), 0, 2.0);
+    bald(Math.max(1, d - 0.6), () => { s.ziel = 1; });
+  }
+  function gesprächLassen() {
+    // Wer weitergeht, ohne zu antworten: Die Worte zerfallen und treiben zurück ins Ungebaute
+    leisteZu();
+    for (const t of texte) if (!t.bleibt && t.ziel > 0) {
+      strom(200, o => textPunkt(t, o), endePunkt, 0, 1.8);
+      textWeg(t);
+    }
+    tafelnZurueck();
+    gs.phase = gs.verlauf.length > 1 ? 'fertig' : 'gelassen';
+    holStatus.style.opacity = 0;
+  }
+
   const sekunden = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
-  const holStatusText = () => {
-    const a = hol.antwort;
-    if (!a) return (RAUM_API ? 'Live-Abfrage läuft · ' : 'Vorschau ohne Live-Abfrage · ') + sekunden(performance.now() - hol.t0);
-    const kopf = a.live ? 'Live · ' + (a.modell || 'Sprachmodell') : (a.fehler ? 'Live-Abfrage nicht erreichbar · Beispiel' : 'Vorschau · Beispielantwort');
-    return kopf + ' · ' + sekunden(a.ms) + (hol.phase === 'da' && !noLockMode ? ' · F: neue Frage' : '');
+  const statusText = () => {
+    const a = gs.antwort;
+    if (gs.phase === 'raus' && !a) return (RAUM_API ? 'Live-Abfrage läuft · ' : 'Vorschau ohne Live-Abfrage · ') + sekunden(performance.now() - gs.t0);
+    if (!a) return holStatus.textContent;
+    return (a.live ? 'Live · ' + (a.modell || 'Sprachmodell') : (a.fehler ? 'Live-Abfrage nicht erreichbar · Beispiel' : 'Vorschau · Beispielantwort')) + ' · ' + sekunden(a.ms);
   };
 
   sonderTicks.push(dt => {
-    // Der Weg zum Stück, wenn man auf eine Tafel ohne Link klickt
+    // Fahrt zum Stück oder dorthin, wo man am Handy hingetippt hat
     if (holFlug) {
       holFlug.t += dt;
       const s = easeInOut(Math.min(1, holFlug.t / holFlug.dauer));
@@ -4137,58 +4169,75 @@ if (TEXTSTART) {
       camera.quaternion.slerpQuaternions(holFlug.vonQ, holFlug.zielQ, s);
       if (s >= 1) holFlug = null;
     }
+    if (!HOLEN) return;
+    rz += dt;
+    for (let i = plan.length - 1; i >= 0; i--) if (rz >= plan[i].t) { const p = plan.splice(i, 1)[0]; p.fn(); }
+
+    // Aufwachen an der Schwelle zu 2026, einmal je Besuch
+    if (gs.phase === 'schlaf' && unlocked && !paused && !kinoFilm && !aussenAktiv && !holFlug && !lesenOffen && !terminalOffen && camera.position.z < WACH_Z) wecken();
+    // Antwort da und die Leitung lange genug zu sehen
+    if (gs.phase === 'raus' && gs.antwort && rz - gs.rausSeit > 2.4) antwortZeigen();
+    // Wer weitergeht, lässt das Gespräch
+    if ((gs.phase === 'erwacht' || gs.phase === 'wartet') && Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z) > 7) gesprächLassen();
+    if (gs.phase === 'fertig' && tafeln.some(t => t.ziel === 1) && !holFlug && Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z) > 7) { tafelnZurueck(); for (const t of texte) if (!t.bleibt) textWeg(t); }
+    if (holStatus.style.opacity === '1') { const s = statusText(); if (holStatus.textContent !== s) holStatus.textContent = s; }
+
+    // Stücke an der Wand leuchten auf, wenn sie gehen oder ankommen
     for (const st of stations) {
       if (!st.holBlitz) continue;
       st.holBlitz = Math.max(0, st.holBlitz - dt * 0.8);
       for (const m of st.haloMats) m.opacity = m.userData.maxOp * st.k * (0.72 + 2.4 * st.holBlitz);
       for (const m of st.imgMats) m.color.setScalar(1 + 0.3 * st.holBlitz);
     }
-    if (!hol.aktiv) return;
-    hol.zeit += dt;
-    const z = hol.zeit;
-    const txt = holStatusText();
-    if (holStatus.textContent !== txt) holStatus.textContent = txt;
-    if (hol.phase === 'wolke' && hol.antwort && z > 1.6) holAusloesen();
-
-    // Tafeln ein- und ausblenden
-    for (const t of hol.tafeln) {
-      let k;
-      if (t.weg >= 0) {
-        k = 1 - THREE.MathUtils.smoothstep(z, t.weg, t.weg + 0.55);
-        if (!t.blitzGesetzt && z >= t.wandAnkunft) { t.blitzGesetzt = true; t.st.holBlitz = 1; }
-      } else k = THREE.MathUtils.smoothstep(z, t.ankunft - 0.35, t.ankunft + 0.9);
-      t.k = k;
-      for (const [m, f] of t.mats) m.opacity = f * k;
-      t.g.visible = k > 0.003;
-      t.g.position.y = t.basisY + Math.sin(z * 0.8 + t.schwebe) * 0.025 * k;
+    // Schrift und Tafeln
+    for (let i = texte.length - 1; i >= 0; i--) {
+      const t = texte[i];
+      t.k += (t.ziel - t.k) * Math.min(1, dt * (t.ziel ? t.tempo : 3.5));
+      t.mat.opacity = t.k * 0.97;
+      t.mesh.visible = t.k > 0.003;
+      if (t.weg && t.k < 0.004) { scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.map.dispose(); t.mat.dispose(); texte.splice(i, 1); }
     }
-    if (hol.titel) {
-      const ziel = hol.phase === 'zurueck' ? 0 : THREE.MathUtils.smoothstep(z, (hol.los || 0) + 1.2, (hol.los || 0) + 2.4) * 0.95;
-      hol.titel.mat.opacity += (ziel - hol.titel.mat.opacity) * Math.min(1, dt * 4);
+    for (let i = tafeln.length - 1; i >= 0; i--) {
+      const t = tafeln[i];
+      t.k += (t.ziel - t.k) * Math.min(1, dt * (t.ziel ? 1.6 : 3.5));
+      for (const [m, f] of t.mats) m.opacity = f * t.k;
+      t.g.visible = t.k > 0.003;
+      t.g.position.y = Math.sin(rz * 0.8 + t.schwebe) * 0.025 * t.k;
+      if (t.weg && t.k < 0.004 && t.g.parent) {
+        for (const o of [t.bild, t.schild]) { const j = clickables.indexOf(o); if (j >= 0) clickables.splice(j, 1); }
+        scene.remove(t.g); t.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); t.mats.forEach(([m]) => m.dispose()); t.schild.material.map && t.schild.material.map.dispose();
+        tafeln.splice(i, 1);
+      }
     }
 
     // Splitter
+    if (!holSp.length) { if (holMesh.visible) { holMesh.visible = false; holMesh.count = 0; } return; }
     let n = 0;
+    const lebend = [];
     for (const sp of holSp) {
       let hell = 0;
       if (sp.modus === 'wolke') {
-        if (sp.ab >= 0 && z >= sp.ab) {
-          wolkenPunkt(sp, z, sp.a);
-          tafelPunkt(sp.ziel, sp.b);
-          sp.c.lerpVectors(sp.a, sp.b, 0.5); sp.c.y += 0.3 + Math.random() * 0.7;
-          sp.modus = 'flug'; sp.einblend = false; sp.t0 = z;
+        if (sp.ab >= 0 && rz >= sp.ab && sp.ziel) {
+          wolkenPunkt(sp, rz, sp.a);
+          if (sp.ziel.g) tafelPunkt(sp.ziel, sp.b); else textPunkt(sp.ziel, sp.b);
+          bogen(sp); sp.modus = 'flug'; sp.ein = false; sp.danach = ''; sp.t0 = rz;
         } else {
-          hell = wolkenPunkt(sp, z, _p);
+          hell = wolkenPunkt(sp, rz, _p) * 0.85;
         }
       }
       if (sp.modus === 'flug') {
-        const s = (z - sp.t0) / sp.dauer;
-        if (s <= 0 || s >= 1) { sp.fertig = s >= 1; continue; }
+        const s = (rz - sp.t0) / sp.dauer;
+        if (s >= 1) {
+          if (sp.danach === 'wolke') { sp.modus = 'wolke'; sp.a.copy(sp.b); sp.t0 = rz; lebend.push(sp); }
+          continue;
+        }
+        lebend.push(sp);
+        if (s <= 0) continue;
         bez(sp.a, sp.c, sp.b, easeInOut(s), _p);
-        hell = (sp.einblend ? THREE.MathUtils.smoothstep(s, 0, 0.1) : 1) * (1 - THREE.MathUtils.smoothstep(s, 0.84, 1));
-      }
+        hell = (sp.ein ? THREE.MathUtils.smoothstep(s, 0, 0.1) : 1) * (sp.danach === 'wolke' ? 1 : 1 - THREE.MathUtils.smoothstep(s, 0.84, 1));
+      } else lebend.push(sp);
       if (hell <= 0.004 || n >= HOL_N) continue;
-      _e.set(sp.rx + z * sp.dr, sp.ry + z * sp.dr * 0.7, 0); _q.setFromEuler(_e);
+      _e.set(sp.rx + rz * sp.dr, sp.ry + rz * sp.dr * 0.7, 0); _q.setFromEuler(_e);
       _s.set(sp.w, sp.h, 1);
       _m.compose(_p, _q, _s);
       holMesh.setMatrixAt(n, _m);
@@ -4196,16 +4245,14 @@ if (TEXTSTART) {
       holMesh.setColorAt(n, _c);
       n++;
     }
+    holSp = lebend;
     holMesh.count = n;
     holMesh.instanceMatrix.needsUpdate = true;
     if (holMesh.instanceColor) holMesh.instanceColor.needsUpdate = true;
     holMesh.visible = n > 0;
-
-    if (hol.phase === 'holen' && z > hol.ende && hol.tafeln.every(t => t.k > 0.99)) { hol.phase = 'da'; holSp.length = 0; }
-    if (hol.phase === 'zurueck' && z > hol.ende) holAufraeumen();
-    // Wer weitergeht, gibt die Stücke zurück an ihre Wände
-    if (hol.phase === 'da' && !holFlug && Math.hypot(camera.position.x - hol.stand.x, camera.position.z - hol.stand.z) > 6.5) holZurueck();
   });
+  // Zum Testen: window.__raum.wecken(), .sagen('…')
+  window.__raum = { wecken, sagen: t => besucherSagt(t), phase: () => gs.phase, verlauf: () => gs.verlauf, tafeln: () => tafeln.map(t => ({ id: t.st.ex.id, x: +t.g.position.x.toFixed(2), z: +t.g.position.z.toFixed(2), k: +t.k.toFixed(2), sichtbar: t.g.visible })), antwort: () => gs.antwort };
 
   const FUEHRUNG = !HOLEN && (_wahl.get('fuehrung') ? _wahl.get('fuehrung') !== '0' : VORSCHAU_NEU);
   let fuehrungWahl = '';
@@ -4227,14 +4274,12 @@ if (TEXTSTART) {
   } else if (HOLEN) {
     if (window.__handy) {
       z2.innerHTML = 'Wischen zum Umschauen.<br>Tippen auf den Boden geht dorthin.<br>Tippen auf ein Stück öffnet es.';
+      z3.textContent = 'Tippen, um loszugehen';
       document.getElementById('hint').textContent = 'Wischen: umschauen · Tippen: gehen, öffnen';
       document.getElementById('action').style.display = 'none';
       document.getElementById('aim').style.display = 'none';
     }
-    z3.textContent = 'Was beschäftigt dich gerade?';
-    z3.style.margin = '22px 0 0';
-    los.style.cursor = 'default';
-    los.append(z1, z2, z3, frageFeld, frageHinweis, ohneFrage);
+    los.append(z1, z2, z3);
   } else {
     los.append(z1, z2, z3);
   }
@@ -4320,7 +4365,6 @@ if (TEXTSTART) {
     const hint = document.getElementById('hint');
     hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 7000);
     if (fuehrungWahl) { const w = fuehrungWahl; fuehrungWahl = ''; setTimeout(() => fuehrungStart(w), 900); }
-    if (holAnfrage && !hol.aktiv) setTimeout(holStart, 450);
     if (HOLEN && window.__handy) fragKnopf.style.display = 'block';
   };
   const losGehen = () => {
@@ -4331,10 +4375,9 @@ if (TEXTSTART) {
   losZeigen = () => {
     if (controls.isLocked || noLockMode) return;
     losOffen = true; paused = true; los.style.display = 'flex';
-    if (HOLEN && matchMedia('(pointer: fine)').matches) setTimeout(() => frageFeld.focus(), 80);
     document.getElementById('hint').style.opacity = 0;
   };
-  if (!FUEHRUNG && !HOLEN) los.addEventListener('click', losGehen);
+  if (!FUEHRUNG) los.addEventListener('click', losGehen);
   addEventListener('keydown', e => { if (losOffen && e.code === 'Enter') { e.preventDefault(); losGehen(); } });
   controls.addEventListener('lock', losZu);
   document.addEventListener('pointerlockerror', () => { if (losOffen) { noLockMode = true; paused = false; losZu(); } });
