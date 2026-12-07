@@ -3754,7 +3754,7 @@ if (TEXTSTART) {
   // ans Ende des Gangs, dort arbeitet es, die Antwort kommt als Splitter zurück.
   const HOLEN = _wahl.get('holen') ? _wahl.get('holen') !== '0' : VORSCHAU_NEU;
   // Adresse des Zwischendienstes bei Cloudflare. Leer: Der Raum antwortet mit Beispielen.
-  const RAUM_API = '';
+  const RAUM_API = 'https://werkstatt-raum.florian-zeiser.workers.dev';
   const MAX_ZUEGE = 6;
   const ENG = () => window.__handy && innerWidth < innerHeight;
   const geoeffnet = window.__geoeffnet = new Set();
@@ -3802,7 +3802,7 @@ if (TEXTSTART) {
     const fertig = (d, extra) => Object.assign({}, d, extra, { ms: performance.now() - t0 });
     if (RAUM_API) {
       const ctrl = new AbortController();
-      const uhr = setTimeout(() => ctrl.abort(), schritt === 'eingabe' ? 30000 : 40000);
+      const uhr = setTimeout(() => ctrl.abort(), schritt === 'eingabe' ? 45000 : 60000);
       return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ schritt }, k)), signal: ctrl.signal })
         .then(r => r.ok ? r.json() : Promise.reject(r.status))
         .then(d => fertig(d, { live: true }))
