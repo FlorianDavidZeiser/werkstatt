@@ -2175,13 +2175,17 @@ let holFlug = null;        // Fahrt zu einem Stück, das der Raum geholt hat
 function bodenTippen(ray) {
   if (ray.direction.y > -0.02) return;
   const t = (0 - ray.origin.y) / ray.direction.y;
-  const ziel = ray.origin.clone().addScaledVector(ray.direction, Math.min(t, 14));
-  const hw = halfWAt(ziel.z) - 0.55;
+  const ziel = ray.origin.clone().addScaledVector(ray.direction, t);
+  const weg = ziel.clone().sub(camera.position); weg.y = 0;
+  if (weg.length() > 6) weg.setLength(6);
+  ziel.copy(camera.position).add(weg);
+  const hw = halfWAt(ziel.z) - 1.3;
   ziel.x = THREE.MathUtils.clamp(ziel.x, -hw, hw);
   ziel.z = THREE.MathUtils.clamp(ziel.z, HALL.zEnd + 0.8, HALL.zStart - 0.8);
   ziel.y = EYE;
   const weite = ziel.distanceTo(camera.position);
   if (weite < 0.4) return;
+  window.__tippZiel = ziel.clone();
   holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: ziel, zielQ: camera.quaternion.clone(), t: 0, dauer: 0.45 + weite / 4.5 };
 }
 let kinoFilm = null;      // { vs, phase, t, vonP, vonQ, zielP, zielQ, seit }
@@ -3687,8 +3691,9 @@ addEventListener('pointermove', e => {
   lastPtrX = e.clientX; lastPtrY = e.clientY;
   if (!dragging || controls.isLocked) return;
   dragDist += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
-  yaw -= (e.clientX - lastX) * 0.0031;
-  pitch -= (e.clientY - lastY) * 0.0031;
+  const empf = e.pointerType === 'touch' ? 0.0021 : 0.0031;
+  yaw -= (e.clientX - lastX) * empf;
+  pitch -= (e.clientY - lastY) * empf;
   pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
   lastX = e.clientX; lastY = e.clientY;
   camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
@@ -3749,7 +3754,7 @@ if (TEXTSTART) {
   const HOLEN = _wahl.get('holen') ? _wahl.get('holen') !== '0' : VORSCHAU_NEU;
   // Adresse des Zwischendienstes bei Cloudflare. Leer: Der Raum antwortet mit Beispielen.
   const RAUM_API = '';
-  const ERÖFFNUNG = 'Du bist gerade durch vier Jahre gegangen. Was hat sich in dieser Zeit bei dir verändert?';
+  const ERÖFFNUNG = 'Was machst du heute, was du 2022 noch nicht gemacht hast?';
   const ENG = () => window.__handy && innerWidth < innerHeight;
   const S03 = schwellen.find(s => s.phase && s.phase.nr === '03');
   const WACH_Z = S03 ? S03.z - 0.8 : -38;
@@ -3779,20 +3784,25 @@ if (TEXTSTART) {
     const besucher = verlauf.filter(v => v.wer === 'besucher');
     if (besucher.length >= 2) {
       const t = besucher[besucher.length - 1].text;
-      return { schluss: t.length > 140 ? t.slice(0, 138) + ' …' : t, antwort: '', frage: '', stuecke: [] };
+      return { antwort: '', frage: '', stuecke: [], karte: {
+        schild: t.length > 140 ? t.slice(0, 138) + ' …' : t,
+        gemacht: 'Rückblick, Signal, ein Blick nach 2030',
+        waswaerewenn: ['Was wäre, wenn es genau andersherum kommt?', 'Was wäre, wenn das schon 2027 Alltag ist?'],
+        beobachten: 'Hier steht live, woran du merkst, ob sich dein Signal verstärkt.' },
+        signal: { titel: 'Hier steht live eine aktuelle Meldung zu deinem Thema', quelle: 'Vorschau', datum: '', url: '', satz: 'Das Modell sucht sie im Netz und nennt die Quelle.' } };
     }
     const f = ' ' + (besucher[0] ? besucher[0].text : '').toLowerCase() + ' ';
     const b = BEISPIELE.find(x => x.muster.test(f));
     const ids = (b ? b.stuecke : ['salmon', 'future-city-walk']).filter(id => !geoeffnet.has(id)).concat(b ? b.stuecke : []).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
-    return { antwort: '', frage: 'Wenn das so weitergeht: Wie sieht das bei dir 2030 aus?', schluss: '', stuecke: ids.map(id => ({ id, satz: SAETZE[id] || '' })) };
+    return { antwort: '', frage: 'Wenn das so weitergeht: Wie sieht das bei dir 2030 aus?', stuecke: ids.map(id => ({ id, satz: SAETZE[id] || '' })) };
   };
   const raumSprechen = verlauf => {
     const t0 = performance.now();
-    const fertig = (d, extra) => Object.assign({ antwort: '', frage: '', schluss: '', stuecke: [] }, d, extra, { ms: performance.now() - t0 });
+    const fertig = (d, extra) => Object.assign({ antwort: '', frage: '', stuecke: [], karte: null, signal: null, ausnahme: false }, d, extra, { ms: performance.now() - t0 });
     if (RAUM_API) {
       const ctrl = new AbortController();
-      const uhr = setTimeout(() => ctrl.abort(), 30000);
-      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verlauf, geoeffnet: [...geoeffnet] }), signal: ctrl.signal })
+      const uhr = setTimeout(() => ctrl.abort(), 45000);
+      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verlauf, geoeffnet: [...geoeffnet], ausnahme_verbraucht: !!gs.ausnahme }), signal: ctrl.signal })
         .then(r => r.ok ? r.json() : Promise.reject(r.status))
         .then(d => fertig(d, { live: true }))
         .catch(() => fertig(beispiel(verlauf), { live: false, fehler: true }))
@@ -3821,6 +3831,7 @@ if (TEXTSTART) {
   document.body.appendChild(leiste);
   if (window.__handy) { leiste.style.bottom = 'auto'; leiste.style.top = '12vh'; }
   const leisteAuf = () => {
+    feld.placeholder = gs.phase === 'erwacht' ? (window.__handy ? 'Eine Sache. Oder eine Frage.' : 'Eine Sache genügt. Oder frag den Raum etwas.') : 'Ein Satz genügt';
     leiste.style.display = 'flex';
     for (const k in keys) keys[k] = false;
     if (!window.__handy) setTimeout(() => feld.focus(), 40);
@@ -4042,6 +4053,7 @@ if (TEXTSTART) {
   };
 
   // ------------------------------------------------------------- Das Gespräch
+  let tippRing = null;
   const gs = { phase: 'schlaf', verlauf: [], stand: new THREE.Vector3(), blick: new THREE.Vector3(), anfrage: null, antwort: null, rausSeit: 0, t0: 0, endSchild: null };
   const ankerSetzen = () => {
     camera.getWorldDirection(gs.blick); gs.blick.y = 0;
@@ -4060,7 +4072,7 @@ if (TEXTSTART) {
     return t;
   };
   function wecken() {
-    if (gs.phase === 'erwacht' || gs.phase === 'raus' || gs.phase === 'wartet') return;
+    if (!raumWach || gs.phase === 'erwacht' || gs.phase === 'raus' || gs.phase === 'wartet') return;
     ankerSetzen();
     gs.verlauf = [{ wer: 'raum', text: ERÖFFNUNG }];
     gs.phase = 'erwacht';
@@ -4068,8 +4080,7 @@ if (TEXTSTART) {
     tafelnZurueck();
     schleier.style.opacity = 1;
     bald(4.2, () => { schleier.style.opacity = 0; });
-    const t = textVorDir(gs.schonGefragt ? [{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80 }] : [{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80, ab: 18 }, { t: 'DAS GEHT LIVE AN EIN SPRACHMODELL. HIER WIRD NICHTS GESPEICHERT UND NICHTS MITGELESEN.', f: MONO, c: '#B49A62', lh: 44 }]);
-    gs.schonGefragt = true;
+    const t = textVorDir([{ t: ERÖFFNUNG, f: GROSS, c: '#F6EBD3', lh: 80 }]);
     // Splitter aus dem ungebauten Teil schreiben die Frage
     const d = strom(380, endePunkt, o => textPunkt(t, o), 0.15, 1.9);
     bald(Math.max(1.2, d - 0.7), () => { t.ziel = 1; });
@@ -4100,13 +4111,14 @@ if (TEXTSTART) {
     leitungSetzen(4);
     bald(1.6, () => { if (leitStufe === 4) leitungSetzen(5); });
     if (a.antwort || a.frage) gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.frage].filter(Boolean).join(' ') });
-    const schluss = String(a.schluss || '').trim();
+    if (a.ausnahme) gs.ausnahme = true;
+    const schluss = String((a.karte && a.karte.schild) || '').trim();
     const teile = [];
     if (a.antwort) teile.push({ t: a.antwort, f: KLEIN, c: '#E9DFC9', lh: 58, ab: 14 });
     if (a.frage) teile.push({ t: a.frage, f: GROSS, c: '#F6EBD3', lh: 80 });
     if (schluss) {
       teile.push({ t: '„' + schluss + '“', f: GROSS, c: '#F6EBD3', lh: 80, ab: 18 });
-      teile.push({ t: 'HÄNGT JETZT AM ENDE DES GANGS, BEI HEUTE', f: MONO, c: '#B49A62', lh: 44 });
+      teile.push({ t: 'DEINE KARTE HÄNGT JETZT AM ENDE DES GANGS', f: MONO, c: '#B49A62', lh: 44 });
     }
     if (!teile.length) teile.push({ t: 'Dann lassen wir es dabei.', f: KLEIN, c: '#E9DFC9', lh: 58 });
     const t = textVorDir(teile);
@@ -4143,7 +4155,7 @@ if (TEXTSTART) {
     bald(1.3, () => { t.ziel = 1; });
     if (schluss) {
       gs.phase = 'fertig';
-      bald(3.2, () => endSchildBauen(schluss, t));
+      bald(3.2, () => karteBauen(a, t));
       bald(11, () => { textWeg(t); holStatus.style.opacity = 0; });
     } else if (a.frage) {
       gs.phase = 'wartet';
@@ -4153,20 +4165,115 @@ if (TEXTSTART) {
       bald(8, () => { textWeg(t); holStatus.style.opacity = 0; });
     }
   }
-  function endSchildBauen(satz, von) {
-    if (gs.endSchild) { const alt = gs.endSchild; textWeg(alt); }
+  // Die Karte: dein Satz, was du gemacht hast, zwei Was-wäre-wenn, was du beobachten kannst,
+  // und ein Signal von heute aus dem Netz. Sie hängt am Ende des Gangs links neben dem City Walk.
+  const karteSichern = k => {
+    if (!k || !k.leinwand) return;
+    const l = document.createElement('a');
+    l.href = k.leinwand.toDataURL('image/png');
+    l.download = 'Karte aus der Werkstatt.png';
+    document.body.appendChild(l); l.click(); l.remove();
+  };
+  function karteBauen(a, von) {
+    if (gs.endSchild) {
+      const alt = gs.endSchild;
+      for (const c of alt.knoepfe || []) { const i = clickables.indexOf(c); if (i >= 0) clickables.splice(i, 1); }
+      alt.bleibt = false; textWeg(alt);
+    }
+    const k = a.karte || {};
+    const sig = a.signal && a.signal.titel ? a.signal : null;
     const heute = new Date();
     const datum = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
-    const s = schriftTafel([{ t: 'HEUTE · ' + datum, f: MONO, c: '#B49A62', lh: 46, ab: 6 }, { t: '„' + satz + '“', f: GROSS, c: '#F6EBD3', lh: 80 }], 5.2);
-    s.mesh.position.set(0, 3.55, HALL.zEnd + 5.5);
-    s.mesh.rotation.y = 0;
-    s.mesh.updateMatrixWorld(true);
-    s.bleibt = true;
-    texte.push(s);
-    gs.endSchild = s;
-    const d = strom(260, o => textPunkt(von, o), o => textPunkt(s, o), 0, 2.0);
-    bald(Math.max(1, d - 0.6), () => { s.ziel = 1; });
+    const W = 1400, pad = 84, maxW = W - pad * 2;
+    const fMono = '500 30px "IBM Plex Mono", monospace', fGross = '600 62px "IBM Plex Sans", sans-serif';
+    const fText = '400 40px "IBM Plex Sans", sans-serif', fFett = '600 40px "IBM Plex Sans", sans-serif';
+    const m = document.createElement('canvas').getContext('2d');
+    const bloecke = [];
+    const dazu = (text, f, c, lh, vor) => { if (!text) return; m.font = f; bloecke.push({ f, c, lh, vor, zeilen: wrapLines(m, text, maxW) }); };
+    dazu('HEUTE · ' + datum, fMono, PAL.cSoft, 40, 0);
+    dazu('„' + k.schild + '“', fGross, PAL.cInk, 76, 24);
+    if (k.gemacht) { dazu('GEMACHT', fMono, PAL.cAccent, 40, 40); dazu(k.gemacht, fText, PAL.cInk, 54, 6); }
+    if (k.waswaerewenn && k.waswaerewenn.length) { dazu('WAS WÄRE, WENN', fMono, PAL.cAccent, 40, 36); for (const w of k.waswaerewenn) dazu(w, fText, PAL.cInk, 54, 10); }
+    if (k.beobachten) { dazu('ZUM BEOBACHTEN', fMono, PAL.cAccent, 40, 36); dazu(k.beobachten, fText, PAL.cInk, 54, 6); }
+    if (sig) {
+      dazu('SIGNAL VON HEUTE', fMono, PAL.cAccent, 40, 36);
+      dazu(sig.titel, fFett, PAL.cInk, 54, 6);
+      dazu([sig.quelle, sig.datum].filter(Boolean).join(' · ').toUpperCase(), fMono, PAL.cSoft, 40, 4);
+      dazu(sig.satz, fText, PAL.cInk, 54, 6);
+    }
+    dazu('DER RAUM · EIN EXPERIMENT · DEZEMBER 2026', fMono, PAL.cSoft, 40, 44);
+    const H = Math.ceil(pad * 2 + bloecke.reduce((n, b) => n + b.vor + b.zeilen.length * b.lh, 0));
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'top';
+      let y = pad;
+      for (const b of bloecke) {
+        y += b.vor; ctx.font = b.f; ctx.fillStyle = b.c;
+        for (const z of b.zeilen) { ctx.fillText(z, pad, y); y += b.lh; }
+      }
+    }, W, H);
+    const breite = Math.min(2.4, 2.4 * W / H), hoehe = breite * H / W;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, hoehe), mat);
+    // Die Stirnwand ist 30 cm dick, ihre Vorderseite liegt bei zEnd + 0.15
+    mesh.position.set(-4.75, Math.max(1.15 + hoehe / 2, 2.0), HALL.zEnd + 0.18);
+    scene.add(mesh);
+    const karte = { mesh, mat, k: 0, ziel: 0, tempo: 1.6, b: breite, h: hoehe, bleibt: true, leinwand: tex.image, extra: [], knoepfe: [] };
+    // Zwei Knöpfe unter der Karte, so wie unter den Stücken
+    const knopf = (label, opts, action, x, w) => {
+      const t = chipTexture(label, opts);
+      const h = w * t.image.height / t.image.width;
+      const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0 });
+      const c = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+      c.position.set(x, -hoehe / 2 - 0.08 - h / 2, 0.004);
+      c.userData.action = action;
+      mesh.add(c); clickables.push(c);
+      karte.extra.push(m); karte.knoepfe.push(c);
+    };
+    const kw = sig && sig.url ? (breite - 0.1) / 2 : Math.min(1.3, breite);
+    knopf('Karte sichern', { sub: 'als Bild' }, { hud: () => 'Karte als Bild sichern', run: () => karteSichern(karte) }, -breite / 2 + kw / 2, kw);
+    if (sig && sig.url) knopf('Signal', { extern: true, sub: 'öffnet extern' }, linkAction(sig.url, 'Signal von heute'), breite / 2 - kw / 2, kw);
+    mesh.updateMatrixWorld(true);
+    texte.push(karte);
+    gs.endSchild = karte;
+    const d = strom(260, o => textPunkt(von, o), o => textPunkt(karte, o), 0, 2.2);
+    bald(Math.max(1, d - 0.6), () => { karte.ziel = 1; });
   }
+
+  // Das Schild an der Schwelle zu 2026: Der Raum ist selbst ein Stück, das jüngste.
+  let raumWach = !RAUM_API;
+  const raumSchild = (() => {
+    const W = 1024, pad = 64, maxW = W - pad * 2;
+    const fD = '700 30px "IBM Plex Mono", monospace', fT = '700 58px "IBM Plex Sans", sans-serif', fS = '400 40px "IBM Plex Sans", sans-serif';
+    const text = 'Ein Experiment: Kann ein Raum mitdenken? Ab hier ist er live mit einem Sprachmodell verbunden. Er kennt die Stücke und ein paar meiner Gedanken dazu. Manchmal trifft er, manchmal nicht. Hier wird nichts gespeichert.';
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = fS; const zl = wrapLines(m, text, maxW);
+    const H = Math.ceil(pad + 34 + 20 + 66 + 20 + zl.length * 54 + pad - 10);
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'top';
+      let y = pad;
+      ctx.font = fD; ctx.fillStyle = PAL.cSoft; ctx.fillText('DEZEMBER 2026', pad, y); y += 34 + 20;
+      ctx.font = fT; ctx.fillStyle = PAL.cInk; ctx.fillText('Der Raum', pad, y); y += 66 + 20;
+      ctx.font = fS; for (const z of zl) { ctx.fillText(z, pad, y); y += 54; }
+    }, W, H);
+    const b = 1.35, h = b * H / W;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ map: tex }));
+    // Die Seitenwand ist 30 cm dick, ihre Innenseite liegt bei halfW - 0.15
+    mesh.position.set(HALL.halfW - 0.17, 1.75, (S03 ? S03.z : -37.6) + 2.4);
+    mesh.rotation.y = -Math.PI / 2;
+    scene.add(mesh);
+    return mesh;
+  })();
+  raumSchild.visible = raumWach;
+  if (RAUM_API) {
+    fetch(RAUM_API.replace(/\/$/, '') + '/status').then(r => r.ok ? r.json() : null).then(d => {
+      raumWach = !!(d && d.an);
+      raumSchild.visible = raumWach;
+      fragKnopf.dataset.aus = raumWach ? '' : '1';
+    }).catch(() => { raumWach = false; raumSchild.visible = false; });
+  }
+
   function gesprächLassen() {
     // Wer weitergeht, ohne zu antworten: Die Worte zerfallen und treiben zurück ins Ungebaute
     leisteZu();
@@ -4184,7 +4291,8 @@ if (TEXTSTART) {
     if (leitStufe < 0) return;
     const a = gs.antwort;
     knoten[0].textContent = (RAUM_API ? (a && a.fehler ? 'Nicht erreichbar, Beispiel' : 'Live') : 'Vorschau, noch nicht verbunden') + ' ·';
-    if (a && a.live) knoten[3].textContent = modellName(a.modell);
+    const dritter = gs.verlauf.filter(v => v.wer === 'besucher').length >= 2;
+    knoten[3].textContent = (a && a.live ? modellName(a.modell) : MODELL_ANZEIGE) + (dritter ? ' + Websuche' : '');
     const ms = a ? a.ms : performance.now() - gs.t0;
     const zeit = sekunden(ms);
     if (knoten[5].textContent !== '· ' + zeit) knoten[5].textContent = '· ' + zeit;
@@ -4201,6 +4309,20 @@ if (TEXTSTART) {
       camera.position.lerpVectors(holFlug.vonP, holFlug.zielP, s); camera.position.y = EYE;
       camera.quaternion.slerpQuaternions(holFlug.vonQ, holFlug.zielQ, s);
       if (s >= 1) holFlug = null;
+    }
+    if (window.__tippZiel) {
+      if (!tippRing) {
+        tippRing = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: 0xf6ebd3, transparent: true, opacity: 0, depthWrite: false }));
+        tippRing.rotation.x = -Math.PI / 2; scene.add(tippRing);
+      }
+      tippRing.position.set(window.__tippZiel.x, 0.02, window.__tippZiel.z);
+      tippRing.userData.t = 0; window.__tippZiel = null;
+    }
+    if (tippRing && tippRing.userData.t < 1.2) {
+      tippRing.userData.t += dt;
+      const u = tippRing.userData.t;
+      tippRing.material.opacity = 0.85 * (1 - THREE.MathUtils.smoothstep(u, 0.5, 1.2));
+      tippRing.scale.setScalar(1 + u * 0.35);
     }
     if (!HOLEN) return;
     rz += dt;
@@ -4227,6 +4349,7 @@ if (TEXTSTART) {
       const t = texte[i];
       t.k += (t.ziel - t.k) * Math.min(1, dt * (t.ziel ? t.tempo : 3.5));
       t.mat.opacity = t.k * 0.97;
+      if (t.extra) for (const m of t.extra) m.opacity = t.k;
       t.mesh.visible = t.k > 0.003;
       if (t.weg && t.k < 0.004) { scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.map.dispose(); t.mat.dispose(); texte.splice(i, 1); }
     }
@@ -4285,7 +4408,7 @@ if (TEXTSTART) {
     holMesh.visible = n > 0;
   });
   // Zum Testen: window.__raum.wecken(), .sagen('…')
-  window.__raum = { wecken, sagen: t => besucherSagt(t), phase: () => gs.phase, verlauf: () => gs.verlauf, tafeln: () => tafeln.map(t => ({ id: t.st.ex.id, x: +t.g.position.x.toFixed(2), z: +t.g.position.z.toFixed(2), k: +t.k.toFixed(2), sichtbar: t.g.visible })), antwort: () => gs.antwort };
+  window.__raum = { wecken, sagen: t => besucherSagt(t), phase: () => gs.phase, verlauf: () => gs.verlauf, tafeln: () => tafeln.map(t => ({ id: t.st.ex.id, x: +t.g.position.x.toFixed(2), z: +t.g.position.z.toFixed(2), k: +t.k.toFixed(2), sichtbar: t.g.visible })), antwort: () => gs.antwort, karte: () => { const k = gs.endSchild; if (!k) return null; const p = k.mesh.position; return { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), b: +k.b.toFixed(2), h: +k.h.toFixed(2), k: +k.k.toFixed(2), sichtbar: k.mesh.visible, inSzene: !!k.mesh.parent }; }, schild: () => ({ sichtbar: raumSchild.visible, wach: raumWach }) };
 
   const FUEHRUNG = !HOLEN && (_wahl.get('fuehrung') ? _wahl.get('fuehrung') !== '0' : VORSCHAU_NEU);
   let fuehrungWahl = '';
@@ -4309,6 +4432,7 @@ if (TEXTSTART) {
       z2.innerHTML = 'Wischen zum Umschauen.<br>Tippen auf den Boden geht dorthin.<br>Tippen auf ein Stück öffnet es.';
       z3.textContent = 'Tippen, um loszugehen';
       document.getElementById('hint').textContent = 'Wischen: umschauen · Tippen: gehen, öffnen';
+      document.getElementById('hint').style.bottom = '84px';
       document.getElementById('action').style.display = 'none';
       document.getElementById('aim').style.display = 'none';
     }
@@ -4398,7 +4522,7 @@ if (TEXTSTART) {
     const hint = document.getElementById('hint');
     hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 7000);
     if (fuehrungWahl) { const w = fuehrungWahl; fuehrungWahl = ''; setTimeout(() => fuehrungStart(w), 900); }
-    if (HOLEN && window.__handy) fragKnopf.style.display = 'block';
+    if (HOLEN && window.__handy && raumWach) fragKnopf.style.display = 'block';
   };
   const losGehen = () => {
     if (!losOffen) return;
