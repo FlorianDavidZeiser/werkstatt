@@ -3668,7 +3668,7 @@ let lastPtrX = window.innerWidth / 2, lastPtrY = window.innerHeight / 2;
 let yaw = 0, pitch = 0;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
-  if (!started || controls.isLocked) return;
+  if (!started || controls.isLocked || window.__raumDrinnen) return;
   dragging = true; dragDist = 0; lastX = e.clientX; lastY = e.clientY;
   const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   yaw = eu.y; pitch = eu.x;
@@ -3817,49 +3817,16 @@ if (TEXTSTART) {
   const plan = [];
   const bald = (sek, fn) => plan.push({ t: rz + sek, fn });
 
-  // ------------------------------------------------------------- Eingabe
-  const feldStil = 'font:inherit;font-size:1.1rem;color:#F1EEE7;background:transparent;border:0;border-bottom:1px solid rgba(241,238,231,.55);border-radius:0;padding:10px 4px;width:min(480px,80vw);text-align:center;outline:none;';
-  const leiste = document.createElement('div');
-  leiste.style.cssText = 'position:fixed;left:50%;bottom:58px;transform:translateX(-50%);z-index:13;display:none;flex-direction:column;align-items:center;gap:6px;padding:14px 24px 10px;background:rgba(22,18,12,.72);border-radius:3px;color:#F1EEE7;';
-  const feld = document.createElement('input');
-  feld.type = 'text'; feld.maxLength = 200; feld.autocomplete = 'off'; feld.spellcheck = false; feld.enterKeyHint = 'send';
-  feld.style.cssText = feldStil;
-  const feldKlein = document.createElement('div');
-  feldKlein.style.cssText = 'font:400 10px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#B49A62;margin-top:2px;';
-  feldKlein.textContent = window.__handy ? 'Senden schickt es ab' : 'Enter schickt es ab · Weitergehen lässt es';
-  leiste.append(feld, feldKlein);
-  document.body.appendChild(leiste);
-  if (window.__handy) { leiste.style.bottom = 'auto'; leiste.style.top = '12vh'; }
-  const leisteAuf = absicht => {
-    if (absicht !== undefined) gs.absicht = absicht;
-    feld.placeholder = gs.absicht === 'bauen' ? (window.__handy ? 'Ein Thema. Ein Wort reicht.' : 'Ein Thema für das zwölfte Stück. Ein Wort reicht.')
-      : gs.absicht === 'fragen' ? 'Deine Frage an den Raum'
-      : (window.__handy ? 'Ein Thema oder eine Frage' : 'Ein Thema für das zwölfte Stück. Oder frag den Raum etwas.');
-    leiste.style.display = 'flex';
-    for (const k in keys) keys[k] = false;
-    if (!window.__handy) setTimeout(() => feld.focus(), 40);
-  };
-  const leisteZu = () => { leiste.style.display = 'none'; feld.value = ''; feld.blur(); };
-  const GEHTASTEN = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
-  feld.addEventListener('keydown', e => {
-    // Wer mit leerem Feld losgeht, will gehen und nicht schreiben
-    if (!feld.value && GEHTASTEN.includes(e.code)) { feld.blur(); return; }
-    e.stopPropagation();
-    if (e.key === 'Escape') { feld.blur(); return; }
-    if (e.key === 'Enter' && feld.value.trim()) { e.preventDefault(); const t = feld.value.trim().slice(0, 200); leisteZu(); besucherSagt(t); }
-  });
-  feld.addEventListener('keyup', e => { if (document.activeElement === feld) e.stopPropagation(); });
-
+  // ------------------------------------------------------------- Eingang
   const fragKnopf = document.createElement('button');
   fragKnopf.type = 'button'; fragKnopf.textContent = 'Frag den Raum';
   fragKnopf.style.cssText = 'position:fixed;right:18px;bottom:16px;z-index:12;display:none;font:inherit;font-size:.95rem;color:#F1EEE7;background:rgba(22,18,12,.55);border:0;border-radius:3px;padding:10px 14px;text-decoration:underline;text-underline-offset:5px;';
   document.body.appendChild(fragKnopf);
-  fragKnopf.addEventListener('click', e => { e.stopPropagation(); raumOeffnen(''); });
+  fragKnopf.addEventListener('click', e => { e.stopPropagation(); raumBetreten(); });
   addEventListener('keydown', e => {
-    if (!HOLEN || e.code !== 'KeyF' || e.repeat || !unlocked || losOffen || paused || kinoFilm || aussenAktiv || holFlug) return;
-    if (document.activeElement === feld) return;
+    if (!HOLEN || e.code !== 'KeyF' || e.repeat || !unlocked || losOffen || paused || kinoFilm || aussenAktiv || holFlug || raumDrinnen) return;
     e.preventDefault();
-    raumOeffnen('');
+    raumBetreten();
   });
 
   // ------------------------------------------------------------- Anzeige
@@ -4057,58 +4024,18 @@ if (TEXTSTART) {
     actionEl.style.opacity = 0; lastHud = '';
   };
 
-  // ------------------------------------------------------------- Wege im Raum
-  // Wie weit ist es von p in Richtung dir bis kurz vor eine Wand?
-  const freieWeite = (p, dir) => {
-    const q = new THREE.Vector3();
-    for (let s = 0.25; s <= 12; s += 0.25) {
-      q.copy(p).addScaledVector(dir, s);
-      if (q.z < HALL.zEnd + 0.3 || q.z > HALL.zStart - 0.3 || Math.abs(q.x) > halfWAt(q.z) - 0.3) return s - 0.25;
-    }
-    return 12;
-  };
-  const imRaum = pos => {
-    pos.z = THREE.MathUtils.clamp(pos.z, HALL.zEnd + 1.0, HALL.zStart - 1.0);
-    const hw = halfWAt(pos.z) - 0.95; pos.x = THREE.MathUtils.clamp(pos.x, -hw, hw);
-    return pos;
-  };
-
   // ------------------------------------------------------------- Gesprächszustand
   let tippRing = null;
   const gs = {
-    phase: 'ruhe', verlauf: [], stand: new THREE.Vector3(), blick: new THREE.Vector3(0, 0, -1), absicht: '',
-    zuege: 0, ausnahme: false, antwort: null, letzte: null, rausSeit: 0, bautSeit: 0, t0: 0, schritt: 'eingabe',
-    thema: '', richtungen: [], suchbegriff: '', signal: null, signalFertig: false, signalAnfrage: null, richtung: null, szene: null, stueck: null
-  };
-  const ankerSetzen = () => {
-    camera.getWorldDirection(gs.blick); gs.blick.y = 0;
-    if (gs.blick.lengthSq() < 1e-6) gs.blick.set(0, 0, -1);
-    gs.blick.normalize();
-    gs.stand.copy(camera.position); gs.stand.y = 0;
-  };
-  // Schrift vor dem Besucher, nie hinter einer Wand
-  const textHin = (teile, o = {}) => {
-    const eng = ENG();
-    const wunsch = o.dist || (eng ? 3.0 : 3.4);
-    const d = Math.max(1.4, Math.min(wunsch, freieWeite(gs.stand, gs.blick) - 0.4));
-    const t = schriftTafel(teile, (o.breite || (eng ? 2.3 : 2.9)) * Math.min(1, d / wunsch));
-    const p = gs.stand.clone().addScaledVector(gs.blick, d); p.y = o.y || (eng ? 2.25 : 2.5);
-    t.mesh.position.copy(p);
-    t.mesh.rotation.y = Math.atan2(gs.blick.x, gs.blick.z) + Math.PI;
-    t.mesh.updateMatrixWorld(true);
-    texte.push(t);
-    return t;
-  };
-  const kurzSagen = text => {
-    if (gs.phase === 'ruhe' || gs.phase === 'fertig') ankerSetzen();
-    const t = textHin([{ t: text, f: KLEIN, c: '#E9DFC9', lh: 58 }]);
-    t.ziel = 1;
-    bald(6, () => textWeg(t));
+    phase: 'ruhe', verlauf: [], zuege: 0, ausnahme: false, bereich: '', wort: '', beobachtung: '',
+    thema: '', richtungen: [], suchbegriff: '', signal: null, signalFertig: false, signalAnfrage: null,
+    richtung: null, stueck: null, schritt: 'eingabe', letzte: null, t0: 0, anfrage: null
   };
 
-  // ------------------------------------------------------------- Der Rahmen
-  // Ein eigenes Stück am Ende des Gangs, links neben dem Future City Walk.
-  const RX = -4.85, RW = 2.6, RH = 2.2, RY = 2.15;
+  // ------------------------------------------------------------- Die Tür zum Raum
+  // Am Ende des Gangs, links neben dem Future City Walk, sitzt eine Tür aus Splittern.
+  // Dahinter liegt das Ungebaute: der Raum, in dem das zwölfte Stück entsteht.
+  const RX = -4.85, RW = 1.7, RH = 2.75, RY = RH / 2 + 0.02;
   const rahmenSt = (() => {
     const g = new THREE.Group();
     g.position.set(RX, 0, HALL.zEnd + 0.19);
@@ -4123,47 +4050,37 @@ if (TEXTSTART) {
     };
     return st;
   })();
-  const LEER_TEXT = 'Ein Experiment: Dieses Stück baut der Raum live, mit deinem Thema. Er ist dafür mit einem Sprachmodell verbunden und kennt die anderen elf Stücke. Manchmal trifft er, manchmal nicht. Hier wird nichts gespeichert.';
-  const leerTextur = () => canvasTexture((ctx, w, h) => {
-    ctx.fillStyle = '#15120e'; ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(217,185,120,0.06)'; ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 46) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-    for (let y = 0; y < h; y += 46) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-    const pad = 96;
-    ctx.textBaseline = 'top';
-    let y = 150;
-    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#B49A62';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-    ctx.fillText('DEZEMBER 2026 · NOCH LEER', pad, y); y += 70;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.font = '600 78px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#F1EEE7';
-    ctx.fillText('Das zwölfte Stück', pad, y); y += 130;
-    ctx.font = '400 42px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#CFC6B4';
-    for (const z of wrapLines(ctx, LEER_TEXT, w - pad * 2)) { ctx.fillText(z, pad, y); y += 60; }
-  }, 1380, 1168);
-  const rahmenPanel = addPanel(rahmenSt, RW, RH, leerTextur(), 0, RY, { haloOp: 0.4, dunkel: true });
-  const rahmenZiel = { mesh: rahmenPanel.img, b: RW, h: RH };
-  const leseBlatt = document.createElement('div');
-  leseBlatt.style.cssText = 'position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,8,6,.93);padding:4vw;';
-  const leseBild = document.createElement('img');
-  leseBild.style.cssText = 'max-width:96vw;max-height:84vh;box-shadow:0 0 40px rgba(0,0,0,.5);';
-  const leseZu = document.createElement('div');
-  leseZu.textContent = 'Tippen schließt';
-  leseZu.style.cssText = 'font:400 11px "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#B49A62;';
-  leseBlatt.append(leseBild, leseZu);
-  document.body.appendChild(leseBlatt);
-  let leseSeit = 0;
-  // Der Klick, der das Blatt geöffnet hat, schließt es nicht gleich wieder
-  leseBlatt.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - leseSeit > 450) leseBlatt.style.display = 'none'; });
-  rahmenPanel.img.userData.action = {
-    hud: () => gs.phase === 'wahl' ? 'Wähl eine Richtung' : gs.phase === 'offen' || gs.phase === 'raus' || gs.phase === 'baut' ? 'Das zwölfte Stück' : gs.stueck ? 'Das zwölfte Stück · lesen' : 'Das zwölfte Stück bauen',
-    run: () => {
-      if (gs.phase === 'wahl' || gs.phase === 'offen' || gs.phase === 'raus' || gs.phase === 'baut') return;
-      if (!gs.stueck) { raumOeffnen('bauen', true); return; }
-      if (window.__handy) { leseBild.src = gs.stueck.tex.image.toDataURL('image/png'); leseBlatt.style.display = 'flex'; leseSeit = performance.now(); }
-      else zumRahmen(true);
+  const TUER_TEXT = 'Hier entsteht ein Werk auf Zeit, live und zusammen mit dir.';
+  const tuerTextur = () => canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#100d0a'; ctx.fillRect(0, 0, w, h);
+    // Ein Mosaik aus Splittern, zur Mitte hin dichter
+    let saat = 77;
+    const zuf = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+    for (let i = 0; i < 620; i++) {
+      const x = zuf() * w, y = zuf() * h;
+      const mitte = 1 - Math.min(1, Math.hypot((x / w - 0.5) * 1.6, y / h - 0.5) * 1.6);
+      ctx.fillStyle = 'rgba(242,217,168,' + (0.04 + 0.3 * mitte * zuf()).toFixed(3) + ')';
+      ctx.save(); ctx.translate(x, y); ctx.rotate(zuf() * Math.PI);
+      ctx.fillRect(-(4 + zuf() * 14), -(1 + zuf() * 3), 8 + zuf() * 28, 2 + zuf() * 6);
+      ctx.restore();
     }
-  };
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    let y = h * 0.34;
+    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#D9B978';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText('DAS ZWÖLFTE STÜCK', w / 2, y); y += 74;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = '400 46px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#EFE6D4';
+    ctx.shadowColor = 'rgba(10,8,5,0.9)'; ctx.shadowBlur = 16;
+    for (const z of wrapLines(ctx, TUER_TEXT, w - 140)) { ctx.fillText(z, w / 2, y); y += 62; }
+    ctx.shadowBlur = 0;
+    ctx.font = '500 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#B49A62';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · EINTRETEN', w / 2, h * 0.8);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }, 760, 1230);
+  const rahmenPanel = addPanel(rahmenSt, RW, RH, tuerTextur(), 0, RY, { haloOp: 0.45, dunkel: true });
+  rahmenPanel.img.userData.action = { hud: () => 'Der Raum · eintreten', run: () => raumBetreten() };
   clickables.push(rahmenPanel.img);
   let rahmenKopfMat = null;
   {
@@ -4172,33 +4089,19 @@ if (TEXTSTART) {
     fadeMat(rahmenSt, mat, 0.95);
     const hw = Math.min(2.2, aspect * 0.78);
     const kopf = new THREE.Mesh(new THREE.PlaneGeometry(hw, hw / aspect), mat);
-    kopf.position.set(0, RY + RH / 2 + 0.4, 0.01);
+    kopf.position.set(0, RH + 0.5, 0.01);
     rahmenSt.group.add(kopf);
   }
-  let rahmenChips = [];
-  const chipsSetzen = liste => {
-    for (const c of rahmenChips) {
-      rahmenSt.group.remove(c);
-      let j = clickables.indexOf(c); if (j >= 0) clickables.splice(j, 1);
-      j = gazeTargets.indexOf(c); if (j >= 0) gazeTargets.splice(j, 1);
-      j = rahmenSt.mats.indexOf(c.material); if (j >= 0) rahmenSt.mats.splice(j, 1);
-      c.geometry.dispose(); if (c.material.map) c.material.map.dispose(); c.material.dispose();
-    }
-    rahmenChips = [];
-    const gap = 0.06, w = (RW - gap * (liste.length - 1)) / liste.length;
-    liste.forEach((c, i) => {
-      const tex = chipTexture(c.label, c.opts);
-      const h = w * tex.image.height / tex.image.width;
-      const mesh = addChip(rahmenSt, -RW / 2 + w / 2 + i * (w + gap), RY - RH / 2 - 0.08 - h / 2, w, c.label, Object.assign({}, c.opts, { tex, action: c.action }));
-      mesh.material.opacity = rahmenSt.k;
-      rahmenChips.push(mesh);
-    });
-  };
-  const ANFANGS_CHIPS = [
-    { label: 'Stück bauen', opts: { sub: 'mit deinem Thema' }, action: { hud: () => 'Das zwölfte Stück bauen', run: () => raumOeffnen('bauen', true) } },
-    { label: 'Frag den Raum', opts: { sub: 'über die Werkstatt' }, action: { hud: () => 'Den Raum etwas fragen', run: () => raumOeffnen('fragen', true) } }
-  ];
-  chipsSetzen(ANFANGS_CHIPS);
+
+  // Ist der Dienst da? Sonst bleibt die Tür weg.
+  let raumWach = HOLEN && !RAUM_API;
+  let rahmenK = 0;
+  if (HOLEN && RAUM_API) {
+    fetch(RAUM_API.replace(/\/$/, '') + '/status').then(r => r.ok ? r.json() : null).then(d => {
+      raumWach = !!(d && d.an);
+      if (raumWach && window.__handy && unlocked && !losOffen) fragKnopf.style.display = 'block';
+    }).catch(() => { raumWach = false; });
+  }
 
   // ------------------------------------------------------------- Atem und Puls des Rahmens
   // Wie beim Wesen in Nachtlicht: Der Atem ist ungleichmäßig, kurz ein und lang aus. Der Schein atmet zuerst,
@@ -4231,9 +4134,9 @@ if (TEXTSTART) {
     if (!h || losOffen) return;
     // Am Handy zwei Zeilen: der Satz, darunter was zu tun ist
     if (window.__handy) {
-      h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir\nRahmen antippen';
+      h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir\nTür antippen';
       h.style.whiteSpace = 'pre-line'; h.style.width = '84vw'; h.style.boxSizing = 'border-box'; h.style.textAlign = 'center'; h.style.lineHeight = '1.7';
-    } else h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir · Rahmen anklicken oder F';
+    } else h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir · Tür anklicken oder F';
     h.style.opacity = 1;
     setTimeout(() => { h.style.opacity = 0; }, 6500);
   };
@@ -4259,7 +4162,7 @@ if (TEXTSTART) {
     rahmenAtem.wach += (wachZiel - rahmenAtem.wach) * Math.min(1, dt * 1.2);
     const gebaut = !!gs.stueck && gs.phase !== 'baut';
     const wach = rahmenAtem.wach * (gebaut ? 0.55 : 1);
-    const hz = gs.phase === 'baut' ? 0.5 : (gs.phase === 'raus' || gs.phase === 'wahl') ? 0.32 : 0.2;
+    const hz = false ? 0.5 : false ? 0.32 : 0.2;
     rahmenAtem.ph += dt * hz;
     const bx = TAU * rahmenAtem.ph;
     const atem = Math.sin(bx + 0.4 * Math.sin(bx));
@@ -4274,7 +4177,7 @@ if (TEXTSTART) {
     if (rahmenKopfMat) rahmenKopfMat.opacity = 0.95 * rahmenK * (1 - wach * 0.22 * (0.5 - 0.5 * atemSpaet));
     rahmenPanel.imgMat.color.setScalar(1 + 0.25 * rahmenSt.holBlitz + (gebaut ? 0 : 0.05 * wach * (1 + atem)));
     // Bemerken: einmal ein Puls und ein Hinweis, danach in Ruhe ab und zu ein leiser Herzschlag
-    if (!rahmenAtem.bemerkt && rahmenAtem.wach > 0.5 && d < 14 && gs.phase === 'ruhe') { rahmenAtem.bemerkt = true; pulsRahmen(1); if (!gs.stueck) hinweisZeigen(); }
+    if (!rahmenAtem.bemerkt && rahmenAtem.wach > 0.5 && d < 14 && !raumDrinnen) { rahmenAtem.bemerkt = true; pulsRahmen(1); if (!gs.stueck) hinweisZeigen(); }
     // Wellen
     for (const w of wellen) {
       w.t += dt;
@@ -4289,13 +4192,13 @@ if (TEXTSTART) {
     const sichtbar = rahmenK * wach;
     if (sichtbar < 0.01) { bahnMesh.visible = false; return; }
     const amRand = gebaut ? 1 : THREE.MathUtils.smoothstep(13 - d, 0, 5);
-    const zusammen = gs.phase === 'baut' ? 0.45 : 1;
+    const zusammen = false ? 0.45 : 1;
     const RAND_W = RW / 2 + 0.2, RAND_H = RH / 2 + 0.2, UMFANG = 4 * (RAND_W + RAND_H);
     const anzahl = gebaut ? 14 : BAHN_N;
     let n = 0;
     for (let i = 0; i < anzahl; i++) {
       const b = bahnen[i];
-      b.ph += dt * b.w * (gs.phase === 'baut' ? 2.6 : 1);
+      b.ph += dt * b.w * (false ? 2.6 : 1);
       const r = zusammen * (1 + 0.35 * rahmenAtem.kick) * (1 + 0.04 * Math.sin(bx - 1.5));
       const ex = Math.cos(b.ph) * b.a * r, ey = Math.sin(b.ph) * b.a * b.q * r;
       const ck = Math.cos(b.kipp), sk = Math.sin(b.kipp);
@@ -4324,35 +4227,8 @@ if (TEXTSTART) {
     bahnMesh.instanceColor.needsUpdate = true;
     bahnMesh.visible = n > 0;
   };
-  // Wo man vor dem Rahmen steht
-  // zum Wählen steht man weiter weg, zum Lesen nah davor
-  const rahmenStand = lesen => {
-    const eng = ENG();
-    const p = lesen ? new THREE.Vector3(RX + 0.25, EYE, HALL.zEnd + (eng ? 4.9 : 2.8)) : new THREE.Vector3(RX + 1.1, EYE, HALL.zEnd + (eng ? 6.2 : 5.4));
-    const blick = new THREE.Vector3(RX - p.x, 0, HALL.zEnd - p.z).normalize();
-    return { p, blick };
-  };
-  const zumRahmen = lesen => {
-    const { p } = rahmenStand(lesen);
-    if (camera.position.distanceTo(p) < 0.3) return;
-    const blick = new THREE.Vector3(RX, lesen ? RY - 0.05 : RY - 0.25, HALL.zEnd);
-    const zielQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p, blick, HOCH));
-    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ, t: 0, dauer: 1.2 + camera.position.distanceTo(p) / 16 };
-    vel.set(0, 0, 0);
-    actionEl.style.opacity = 0; lastHud = '';
-  };
 
-  // Ist der Dienst da? Sonst bleibt der Rahmen weg.
-  let raumWach = HOLEN && !RAUM_API;
-  let rahmenK = 0;
-  if (HOLEN && RAUM_API) {
-    fetch(RAUM_API.replace(/\/$/, '') + '/status').then(r => r.ok ? r.json() : null).then(d => {
-      raumWach = !!(d && d.an);
-      if (raumWach && window.__handy && unlocked && !losOffen) fragKnopf.style.display = 'block';
-    }).catch(() => { raumWach = false; });
-  }
-
-  // ------------------------------------------------------------- Das Stück im Rahmen
+  // ------------------------------------------------------------- Das Werk als Bild
   const stueckTextur = (d, sig) => {
     const W = 1380, H = 1168, pad = 74, maxW = W - pad * 2;
     const heute = new Date();
@@ -4368,7 +4244,7 @@ if (TEXTSTART) {
         m.font = f;
         b.push({ f, c, lh: lh * s, vor: vor * s, zeilen: wrapLines(m, text, maxW) });
       };
-      dazu('DAS ZWÖLFTE STÜCK · ' + datum, 0, 26, PAL.cSoft, 36, 0, true);
+      dazu('EIN WERK AUF ZEIT · DAS ZWÖLFTE STÜCK · ' + datum, 0, 26, PAL.cSoft, 36, 0, true);
       dazu(d.titel, 600, 50, PAL.cInk, 60, 16);
       dazu(String(d.zeit || '').toUpperCase(), 0, 26, PAL.cAccent, 36, 18, true);
       dazu(d.szene, 400, 40, PAL.cInk, 54, 10);
@@ -4399,255 +4275,554 @@ if (TEXTSTART) {
     if (!gs.stueck) return;
     const l = document.createElement('a');
     l.href = gs.stueck.tex.image.toDataURL('image/png');
-    l.download = 'Das zwölfte Stück.png';
+    l.download = 'Werk auf Zeit.png';
     document.body.appendChild(l); l.click(); l.remove();
   };
-  const stueckSetzen = (d, sig) => {
-    const tex = stueckTextur(d, sig);
-    const alt = rahmenPanel.imgMat.map;
-    rahmenPanel.imgMat.map = tex; rahmenPanel.imgMat.needsUpdate = true;
-    if (alt && gs.stueck) alt.dispose();
-    gs.stueck = { tex, titel: d.titel, signal: sig };
-    pulsRahmen(1.2);
-    chipsSetzen([
-      { label: 'Sichern', opts: { sub: 'als Bild' }, action: { hud: () => 'Das Stück als Bild sichern', run: bildSichern } },
-      sig && sig.url ? { label: 'Signal', opts: { extern: true, sub: 'öffnet extern' }, action: linkAction(sig.url, 'Signal von heute') } : null,
-      { label: 'Neues Stück', opts: { sub: 'anderes Thema' }, action: { hud: () => 'Ein neues Stück bauen', run: () => raumOeffnen('bauen', true) } }
-    ].filter(Boolean));
+  // ------------------------------------------------------------- Der Raum hinter der Tür
+  // Ein eigener Raum, weit unter dem Gang, damit nichts vom Gang hineinscheint.
+  // Am Anfang ist er ungebaut: ein Boden aus Linien und kreisende Splitter. Mit dem Thema setzen sich
+  // Wände zusammen, für die zwei Richtungen öffnen sich zwei Durchgänge, nach der Wahl bekommt der Raum
+  // Licht und Farbe der gewählten Zukunft, und an der Stirnwand hängt das Werk auf Zeit.
+  let raumDrinnen = false, raumWechsel = false, raumVerlassenUm = -9;
+  const RO = new THREE.Vector3(0, -200, 0);
+  const raumGruppe = new THREE.Group(); raumGruppe.position.copy(RO); raumGruppe.visible = false;
+  scene.add(raumGruppe);
+  const W_ = (x, y, z) => new THREE.Vector3(x, y, z).add(RO);         // Raumkoordinaten in Weltkoordinaten
+  const STAND_FERN = new THREE.Vector3(0, EYE, 6.4), STAND_NAH = new THREE.Vector3(0, EYE, 1.0);
+  const BLICK = new THREE.Vector3(0, 2.05, -3), BLICK_NAH = new THREE.Vector3(0, 1.72, -3);
+  const MITTE = new THREE.Vector3(0, 2.2, 0.8);
+  // Boden aus Linien und ein weicher Lichtfleck
+  const bodenMat = new THREE.LineBasicMaterial({ color: 0xd9b978, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  {
+    const pts = [];
+    for (let i = -10; i <= 10; i++) pts.push(i, 0, -10, i, 0, 10, -10, 0, i, 10, 0, i);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    raumGruppe.add(new THREE.LineSegments(g, bodenMat));
+  }
+  const fleckMat = new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), fleckMat); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.01, 1); raumGruppe.add(m); }
+  // Wände, die sich erst mit dem Thema zusammensetzen
+  const wandTex = canvasTexture((ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#2b251c'); g.addColorStop(1, '#16120d');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,236,200,0.07)'; ctx.lineWidth = 2;
+    for (let x = 0; x <= w; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y <= h; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  }, 512, 256);
+  wandTex.wrapS = wandTex.wrapT = THREE.RepeatWrapping; wandTex.repeat.set(3, 1.5);
+  const wandMat = new THREE.MeshBasicMaterial({ map: wandTex, transparent: true, opacity: 0, fog: false, side: THREE.DoubleSide });
+  const waende = [
+    { b: 11, x: 0, z: -3.05, rot: 0 },
+    { b: 12, x: -5.5, z: 2.9, rot: Math.PI / 2 },
+    { b: 12, x: 5.5, z: 2.9, rot: -Math.PI / 2 }
+  ].map(w => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w.b, 4.8), wandMat);
+    m.position.set(w.x, 2.4, w.z); m.rotation.y = w.rot; raumGruppe.add(m);
+    return { m, ...w };
+  });
+  const wandPunktRaum = o => {
+    const w = waende[Math.floor(Math.random() * waende.length)];
+    const u = (Math.random() - 0.5) * w.b, v = Math.random() * 4.6;
+    if (w.rot === 0) o.set(u, v, w.z + 0.05); else o.set(w.x + (w.x < 0 ? 0.05 : -0.05), v, w.z + u);
+    return o.add(RO);
   };
-
-  // ------------------------------------------------------------- Zwei Richtungen
-  const richtungTafel = (r, i, pos, rotY, breite) => {
-    const W = 1000, pad = 56, maxW = W - pad * 2;
-    const fT = '600 58px "IBM Plex Sans", sans-serif', fS = '400 42px "IBM Plex Sans", sans-serif', fF = '500 26px "IBM Plex Mono", monospace';
-    const m = document.createElement('canvas').getContext('2d');
-    m.font = fT; const tl = wrapLines(m, r.titel, maxW);
-    m.font = fS; const sl = wrapLines(m, r.satz, maxW);
-    const H = Math.ceil(pad + tl.length * 68 + 16 + sl.length * 54 + 30 + 30 + pad - 8);
-    const tex = canvasTexture((ctx, w, h) => {
-      ctx.fillStyle = 'rgba(20,16,11,0.96)'; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(217,185,120,0.8)'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, w - 4, h - 4);
-      ctx.textBaseline = 'top';
-      let y = pad;
-      ctx.font = fT; ctx.fillStyle = '#F6EBD3'; ctx.shadowColor = 'rgba(240,207,142,.55)'; ctx.shadowBlur = 18;
-      for (const z of tl) { ctx.fillText(z, pad, y); y += 68; }
-      ctx.shadowBlur = 0; y += 16;
-      ctx.font = fS; ctx.fillStyle = '#E2D8C3';
-      for (const z of sl) { ctx.fillText(z, pad, y); y += 54; }
-      y += 30;
-      ctx.font = fF; ctx.fillStyle = '#D9B978';
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
-      ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · DIESE RICHTUNG', pad, y);
-      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    }, W, H);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite * H / W), mat);
-    mesh.renderOrder = 7;
-    mesh.position.copy(pos); mesh.rotation.y = rotY; mesh.updateMatrixWorld(true);
-    scene.add(mesh);
-    mesh.userData.action = { hud: () => r.titel, run: () => richtungWaehlen(i) };
-    clickables.push(mesh); gazeTargets.push(mesh);
-    const t = { mesh, mat, k: 0, ziel: 0, tempo: 1.6, b: breite, h: breite * H / W, richtung: i };
+  // Das Werk an der Stirnwand, mit Goldrahmen
+  const WERK_B = 3.9, WERK_H = 3.3;
+  const werkRahmenMat = new THREE.MeshBasicMaterial({ color: 0x8a6a35, transparent: true, opacity: 0, fog: false });
+  const werkRahmen = new THREE.Mesh(new THREE.PlaneGeometry(WERK_B + 0.14, WERK_H + 0.14), werkRahmenMat);
+  werkRahmen.position.set(0, 2.3, -2.99); raumGruppe.add(werkRahmen);
+  const werkMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, fog: false, toneMapped: false });
+  const werkMesh = new THREE.Mesh(new THREE.PlaneGeometry(WERK_B, WERK_H), werkMat);
+  werkMesh.position.set(0, 2.3, -2.97); raumGruppe.add(werkMesh);
+  const werkZiel = { mesh: werkMesh, b: WERK_B, h: WERK_H };
+  // Zwei Durchgänge für die zwei Richtungen
+  const durchgangTex = canvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,226,180,1)'; ctx.lineWidth = 7;
+    ctx.shadowColor = 'rgba(255,214,150,1)'; ctx.shadowBlur = 22;
+    ctx.strokeRect(26, 26, w - 52, h - 26); ctx.strokeRect(26, 26, w - 52, h - 26);
+  }, 256, 440);
+  const durchgaenge = [-1, 1].map(seite => {
+    const g = new THREE.Group();
+    const x = seite * 2.45, z = 0.1;
+    g.position.set(x, 0, z);
+    g.rotation.y = Math.atan2(STAND_FERN.x - x, STAND_FERN.z - z);
+    raumGruppe.add(g);
+    const rahmenM = new THREE.MeshBasicMaterial({ map: durchgangTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const rahmen = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.6), rahmenM); rahmen.position.y = 1.3; g.add(rahmen);
+    const dunstM = new THREE.MeshBasicMaterial({ map: haloTex, color: seite < 0 ? 0xffc98a : 0xa9cfff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const dunst = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.5), dunstM); dunst.position.set(0, 1.28, -0.02); g.add(dunst);
+    return { g, rahmen, rahmenM, dunstM, k: 0, ziel: 0, glanz: 0, titel: null };
+  });
+  // Licht und Farbe des Raums
+  const STIMMUNG = {
+    leer: new THREE.Color(1, 1, 1), warm: new THREE.Color(1.75, 1.25, 0.8), kuehl: new THREE.Color(0.8, 1.08, 1.6),
+    gruen: new THREE.Color(0.95, 1.45, 1.0), grau: new THREE.Color(1.05, 1.05, 1.08)
+  };
+  const raumFarbe = new THREE.Color(1, 1, 1), raumFarbeZiel = new THREE.Color(1, 1, 1);
+  let raumHellZiel = 1, raumHell = 1;
+  const stimmungSetzen = s => {
+    const f = s && STIMMUNG[s.farbe] ? s.farbe : 'leer';
+    raumFarbeZiel.copy(STIMMUNG[f]);
+    raumHellZiel = s && s.licht === 'hell' ? 1.35 : s && s.licht === 'gedaempft' ? 0.75 : 1;
+  };
+  const raumZustand = { boden: 0, bodenZiel: 0, wand: 0, wandZiel: 0, werk: 0, werkZiel: 0 };
+  // Schrift in der Luft des Raums
+  const textImRaum = (teile, x, y, z, breite) => {
+    const t = schriftTafel(teile, breite);
+    t.mesh.position.copy(W_(x, y, z));
+    t.mesh.rotation.y = 0;
+    t.mesh.updateMatrixWorld(true);
     texte.push(t);
     return t;
   };
-  const richtungenBauen = liste => {
-    const eng = ENG();
-    const wunsch = eng ? 2.9 : 2.7;
-    const d = Math.max(1.5, Math.min(wunsch, freieWeite(gs.stand, gs.blick) - 0.9));
-    const s = d / wunsch;
-    const quer = new THREE.Vector3(-gs.blick.z, 0, gs.blick.x);
-    const rotY = Math.atan2(gs.blick.x, gs.blick.z) + Math.PI;
-    return liste.slice(0, 2).map((r, i) => {
-      const p = gs.stand.clone().addScaledVector(gs.blick, d);
-      if (eng) p.y = i === 0 ? 1.78 : 1.08;
-      else { p.addScaledVector(quer, (i === 0 ? -0.72 : 0.72) * s); p.y = 1.5; }
-      return richtungTafel(r, i, p, rotY, 1.3 * s);
-    });
-  };
-
-  // ------------------------------------------------------------- Stücke herbeiholen
-  const tafelnHolen = (liste, weit) => {
-    const wahl = [];
-    for (const s of (liste || [])) {
-      const st = stations.find(o => o.ex && o.ex.id === s.id);
-      if (st && wahl.length < 2 && !wahl.some(w => w.st === st)) wahl.push({ st, satz: String(s.satz || '').slice(0, 200) });
-    }
-    const eng = ENG();
-    if (weit) wahl.splice(1);
-    const w0 = weit ? (eng ? 58 : 50) : (eng ? 52 : 36);
-    const R = weit ? (eng ? 3.4 : 4.2) : (eng ? 3.3 : 4.4);
-    const richtung = w => gs.blick.clone().applyAxisAngle(HOCH, -THREE.MathUtils.degToRad(w));
-    // Die Seite mit mehr Platz zuerst
-    const winkel = [w0, -w0].sort((a, b) => freieWeite(gs.stand, richtung(b)) - freieWeite(gs.stand, richtung(a)));
-    const ziele = [];
-    wahl.forEach((w, i) => {
-      const dir = richtung(winkel[i]);
-      const r = Math.max(2.4, Math.min(R, freieWeite(gs.stand, dir) - 0.5));
-      const pos = imRaum(gs.stand.clone().addScaledVector(dir, r)); pos.y = 0;
-      const tf = holTafel(w.st, w.satz, pos, Math.atan2(gs.stand.x - pos.x, gs.stand.z - pos.z));
-      w.st.holBlitz = 1;
-      const weite = tf.quelle.distanceTo(pos);
-      const d = strom(120, o => o.copy(tf.quelle).add(_v.set((Math.random() - 0.5) * 1.3, (Math.random() - 0.5) * 0.9, 0)), o => tafelPunkt(tf, o), 0.3 + i * 0.3, 1.1 + weite / 30);
-      bald(Math.max(0.8, d - 0.9), () => { tf.ziel = 1; });
-      ziele.push(tf);
-    });
-    return ziele;
-  };
-  // Splitter aus der Wolke am Ende fliegen zu den Zielen
-  const wolkeZu = ziele => {
-    if (!ziele.length) return;
-    for (const sp of holSp) {
-      if (sp.modus !== 'wolke' && sp.danach !== 'wolke') continue;
-      sp.ab = rz + Math.random() * 0.7;
-      sp.ziel = ziele[Math.floor(Math.random() * ziele.length)];
-      sp.dauer = 1.2 + Math.random() * 0.6;
-    }
-  };
-
-  // ------------------------------------------------------------- Ablauf
-  function raumOeffnen(absicht, vomRahmen) {
-    if (!HOLEN || !raumWach) return;
-    if (gs.phase === 'raus' || gs.phase === 'baut') return;
-    if (gs.zuege >= MAX_ZUEGE) { kurzSagen('Für heute hat der Raum genug geredet. Das zwölfte Stück bleibt hängen.'); return; }
-    if ((gs.phase === 'offen' || gs.phase === 'wahl') && !vomRahmen) { leisteAuf(absicht); return; }
+  const raumLeeren = () => {
     for (const t of texte) if (!t.bleibt) textWeg(t);
-    tafelnZurueck();
-    if (vomRahmen) {
-      const r = rahmenStand(false);
-      gs.stand.copy(r.p).setY(0); gs.blick.copy(r.blick);
-      zumRahmen(false);
-    } else ankerSetzen();
-    gs.phase = 'offen';
-    leisteAuf(absicht);
+    for (const d of durchgaenge) { d.ziel = 0; if (d.titel) { textWeg(d.titel); d.titel = null; } }
+  };
+  const lesbarTextur = () => gs.stueck ? gs.stueck.tex.image.toDataURL('image/png') : '';
+  const blende = document.createElement('div');
+  blende.style.cssText = 'position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .55s ease;background:#060504;';
+  document.body.appendChild(blende);
+
+  // ------------------------------------------------------------- Das Gespräch im Raum
+  // Klar und groß, mit Antwortkarten. Im Raum ist die Maus frei, man muss nirgends hinzielen.
+  const stil = document.createElement('style');
+  stil.textContent = `
+    #raumDialog { position:fixed; left:50%; bottom:58px; transform:translateX(-50%); width:min(680px,92vw); z-index:14; display:none;
+      background:rgba(16,13,10,.9); border:1px solid rgba(217,185,120,.32); border-radius:4px; padding:22px 24px 16px;
+      color:#F1EEE7; font-family:"IBM Plex Sans",system-ui,sans-serif; box-shadow:0 12px 40px rgba(0,0,0,.45); box-sizing:border-box; }
+    #raumDialog .rd-kicker { font:500 11px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:#D9B978; margin-bottom:10px; }
+    #raumDialog .rd-frage { font-size:1.42rem; line-height:1.25; font-weight:600; }
+    #raumDialog .rd-unter { color:#CFC6B4; margin-top:6px; font-size:.98rem; line-height:1.45; }
+    #raumDialog .rd-antwort { margin-top:12px; font-size:1.05rem; line-height:1.5; }
+    #raumDialog .rd-antwort .rd-weiter-satz { display:block; margin-top:8px; color:#D9B978; }
+    #raumDialog .rd-karten { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin-top:16px; }
+    #raumDialog .rd-karte { text-align:left; background:rgba(241,238,231,.05); border:1px solid rgba(217,185,120,.35); border-radius:3px;
+      padding:13px 15px; color:#F1EEE7; cursor:pointer; font:inherit; }
+    #raumDialog .rd-karte:hover, #raumDialog .rd-karte:focus-visible { background:rgba(217,185,120,.15); border-color:#D9B978; outline:none; }
+    #raumDialog .rd-karte b { display:block; font-size:1.05rem; font-weight:600; }
+    #raumDialog .rd-karte span { display:block; color:#CFC6B4; font-size:.9rem; margin-top:4px; line-height:1.4; }
+    #raumDialog .rd-eingabe { display:flex; gap:10px; margin-top:16px; align-items:flex-end; }
+    #raumDialog .rd-eingabe input { flex:1; min-width:0; font:inherit; font-size:1.05rem; background:transparent; color:#F1EEE7; border:0;
+      border-bottom:1px solid rgba(241,238,231,.55); border-radius:0; padding:8px 2px; outline:none; }
+    #raumDialog .rd-eingabe button { background:#D9B978; color:#16120c; border:0; border-radius:3px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+    #raumDialog .rd-fuss { margin-top:14px; display:flex; gap:18px; flex-wrap:wrap; justify-content:space-between; align-items:baseline; font-size:.86rem; color:#9C927F; }
+    #raumDialog .rd-links { display:flex; gap:18px; flex-wrap:wrap; }
+    #raumDialog .rd-link { background:none; border:0; color:#CFC6B4; text-decoration:underline; text-underline-offset:4px; cursor:pointer; font:inherit; padding:0; }
+    #raumDialog .rd-denkt::after { content:''; display:inline-block; width:1.2em; text-align:left; animation:rdPunkte 1.2s steps(4) infinite; }
+    @keyframes rdPunkte { 0% { content:''; } 25% { content:'.'; } 50% { content:'..'; } 75% { content:'...'; } }
+    @media (max-width:640px) {
+      #raumDialog { bottom:10px; width:95vw; padding:15px 15px 12px; }
+      #raumDialog .rd-frage { font-size:1.18rem; }
+      #raumDialog .rd-unter, #raumDialog .rd-karte span { font-size:.86rem; }
+      #raumDialog .rd-karten { grid-template-columns:1fr; gap:8px; margin-top:12px; }
+      #raumDialog .rd-karte { padding:10px 12px; }
+    }`;
+  document.head.appendChild(stil);
+  const dlg = document.createElement('div');
+  dlg.id = 'raumDialog';
+  dlg.innerHTML = '<div class="rd-kicker"></div><div class="rd-frage"></div><div class="rd-unter"></div><div class="rd-antwort"></div>'
+    + '<div class="rd-karten"></div><form class="rd-eingabe"><input type="text" maxlength="200" autocomplete="off" enterkeyhint="send"><button type="submit">Weiter</button></form>'
+    + '<div class="rd-fuss"><div class="rd-links"></div><button type="button" class="rd-link rd-zurueck">Zurück in die Werkstatt</button></div>';
+  document.body.appendChild(dlg);
+  const D = {
+    kicker: dlg.querySelector('.rd-kicker'), frage: dlg.querySelector('.rd-frage'), unter: dlg.querySelector('.rd-unter'),
+    antwort: dlg.querySelector('.rd-antwort'), karten: dlg.querySelector('.rd-karten'), form: dlg.querySelector('.rd-eingabe'),
+    input: dlg.querySelector('.rd-eingabe input'), knopf: dlg.querySelector('.rd-eingabe button'), links: dlg.querySelector('.rd-links'),
+    zurueck: dlg.querySelector('.rd-zurueck'), fn: null, leerOk: false
+  };
+  // Tasten im Gespräch gehören dem Gespräch, nicht dem Gang
+  for (const t of ['keydown', 'keyup']) dlg.addEventListener(t, e => { if (e.key !== 'Escape') e.stopPropagation(); });
+  for (const t of ['pointerdown', 'pointerup', 'click']) dlg.addEventListener(t, e => e.stopPropagation());
+  D.form.addEventListener('submit', e => {
+    e.preventDefault();
+    const t = D.input.value.trim().slice(0, 200);
+    if (!t && !D.leerOk) { D.input.focus(); return; }
+    if (D.fn) D.fn(t);
+  });
+  D.zurueck.addEventListener('click', e => { e.stopPropagation(); raumVerlassen(); });
+  const knopfKarte = (k) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'rd-karte';
+    const t = document.createElement('b'); t.textContent = k.titel; b.appendChild(t);
+    if (k.unter) { const s = document.createElement('span'); s.textContent = k.unter; b.appendChild(s); }
+    b.addEventListener('click', e => { e.stopPropagation(); k.fn(); });
+    return b;
+  };
+  function zeige(o) {
+    D.kicker.textContent = o.kicker || 'Der Raum';
+    D.kicker.classList.toggle('rd-denkt', !!o.denkt);
+    D.frage.textContent = o.frage || ''; D.frage.style.display = o.frage ? '' : 'none';
+    D.unter.textContent = o.unter || ''; D.unter.style.display = o.unter ? '' : 'none';
+    D.antwort.replaceChildren();
+    if (o.antwort) {
+      D.antwort.append(document.createTextNode(o.antwort));
+      if (o.weiter) { const s = document.createElement('span'); s.className = 'rd-weiter-satz'; s.textContent = o.weiter; D.antwort.append(s); }
+    }
+    D.antwort.style.display = o.antwort ? '' : 'none';
+    D.karten.replaceChildren(...(o.karten || []).map(knopfKarte));
+    D.karten.style.display = (o.karten || []).length ? '' : 'none';
+    if (o.eingabe) {
+      D.form.style.display = 'flex';
+      D.input.value = ''; D.input.placeholder = o.eingabe.platz || '';
+      D.knopf.textContent = o.eingabe.knopf || 'Weiter';
+      D.fn = o.eingabe.fn; D.leerOk = !!o.eingabe.leerOk;
+      if (!window.__handy) setTimeout(() => D.input.focus(), 80);
+    } else { D.form.style.display = 'none'; D.fn = null; }
+    D.links.replaceChildren(...(o.links || []).map(l => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'rd-link'; b.textContent = l.text;
+      b.addEventListener('click', e => { e.stopPropagation(); l.fn(); }); return b;
+    }));
+    dlg.style.display = 'block';
   }
+
+  // ------------------------------------------------------------- Die Schritte
+  const WORT = {
+    arbeit: { frage: 'Als was arbeitest du?', platz: 'Pflege, Vertrieb, Schreinerei …' },
+    ort: { frage: 'Welcher Ort?', platz: 'Deine Stadt, deine Straße, das Büro …' },
+    anderes: { frage: 'Welches Thema?', platz: 'Garten, Fußball, Spaghetti …' }
+  };
+  const genug = () => gs.zuege >= MAX_ZUEGE;
+  function zeigeStart() {
+    gs.phase = 'start';
+    const karten = [
+      { titel: 'Ein Werk auf Zeit bauen', unter: 'Der Raum baut mit dir ein Bild aus dem Jahr 2035. Es hängt, solange du hier bist.', fn: zeigeBereich },
+      { titel: 'Mit dem Raum sprechen', unter: 'Frag ihn etwas über die Werkstatt und die Stücke.', fn: () => zeigeSprechen() }
+    ];
+    zeige({ kicker: 'Das zwölfte Stück · ein Experiment', frage: 'Was möchtest du?', unter: 'Der Raum ist live mit einem Sprachmodell verbunden. Hier wird nichts gespeichert.', karten,
+      links: gs.stueck ? [{ text: 'Dein Werk ansehen', fn: zeigeFertig }] : [] });
+  }
+  function zeigeBereich() {
+    if (genug()) { zeigeGenug(); return; }
+    gs.phase = 'bereich';
+    zeige({ kicker: 'Ein Werk auf Zeit · 1 von 3', frage: 'Welche Zukunft interessiert dich?', karten: [
+      { titel: 'Meine Arbeit', fn: () => zeigeWort('arbeit') },
+      { titel: 'Mein Ort', fn: () => zeigeWort('ort') },
+      { titel: 'Etwas anderes', fn: () => zeigeWort('anderes') }
+    ], links: [{ text: 'Zurück', fn: zeigeStart }] });
+  }
+  function zeigeWort(b) {
+    gs.phase = 'wort'; gs.bereich = b;
+    zeige({ kicker: 'Ein Werk auf Zeit · 1 von 3', frage: WORT[b].frage, unter: 'Ein Wort reicht.',
+      eingabe: { platz: WORT[b].platz, fn: t => { gs.wort = t; zeigeBeobachtung(); } },
+      links: [{ text: 'Zurück', fn: zeigeBereich }] });
+  }
+  function zeigeBeobachtung() {
+    gs.phase = 'beobachtung';
+    zeige({ kicker: 'Ein Werk auf Zeit · 2 von 3', frage: 'Was siehst du dort gerade, das neu ist?', unter: 'Ein kleines Zeichen reicht. Daraus denkt der Raum weiter.',
+      eingabe: { platz: 'Etwa: Protokolle schreibt jetzt die KI', leerOk: true, fn: t => { gs.beobachtung = t; themaSchicken(); } },
+      links: [{ text: 'Überspringen', fn: () => { gs.beobachtung = ''; themaSchicken(); } }, { text: 'Zurück', fn: () => zeigeWort(gs.bereich) }] });
+  }
+  function zeigeDenkt(frage, unter) {
+    zeige({ kicker: 'Der Raum denkt', denkt: true, frage, unter });
+  }
+  function zeigeGenug() {
+    gs.phase = 'genug';
+    zeige({ kicker: 'Der Raum', frage: 'Für heute hat der Raum genug geredet.', unter: gs.stueck ? 'Dein Werk hängt noch, solange du hier bist.' : 'Die elf Stücke im Gang sind trotzdem alle da.',
+      links: gs.stueck ? [{ text: 'Dein Werk ansehen', fn: zeigeFertig }] : [] });
+  }
+  // Worte fliegen in die Wolke über dem Raum, dort arbeitet es
+  const worteSteigen = text => {
+    const t = textImRaum([{ t: '„' + text + '“', f: GROSS, c: '#F6EBD3', lh: 80 }], 0, 2.4, 2.2, 3.0);
+    t.ziel = 1; t.k = 1; t.mat.opacity = 1;
+    bald(0.9, () => { textWeg(t); strom(320, o => textPunkt(t, o), o => o.copy(W_(MITTE.x, MITTE.y, MITTE.z)).add(_v.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 2)), 0, 1.5, { danach: 'wolke', mitte: W_(MITTE.x, MITTE.y + 0.6, MITTE.z) }); });
+  };
   function anfrageStarten(schritt) {
     gs.schritt = schritt; gs.letzte = null; gs.t0 = performance.now();
     leitungSetzen(1);
-    bald(1.3, () => { if (gs.phase === 'raus' || gs.phase === 'baut') leitungSetzen(2); });
-    bald(2.0, () => { if (gs.phase === 'raus' || gs.phase === 'baut') leitungSetzen(3); });
+    bald(1.3, () => { if (gs.letzte === null) leitungSetzen(2); });
+    bald(2.0, () => { if (gs.letzte === null) leitungSetzen(3); });
   }
-  // Deine Worte fliegen ans Ende, dort arbeitet es, die Antwort kommt zurück
-  function besucherSagt(text) {
-    if (gs.phase !== 'offen' && gs.phase !== 'wahl') return;
-    for (const t of texte) if (!t.bleibt) textWeg(t);
-    tafelnZurueck();
-    gs.verlauf.push({ wer: 'besucher', text });
-    gs.zuege++;
-    gs.phase = 'raus'; gs.antwort = null; gs.rausSeit = rz;
-    const deine = textHin([{ t: '„' + text + '“', f: GROSS, c: '#F6EBD3', lh: 80 }]);
-    deine.ziel = 1; deine.k = 1; deine.mat.opacity = 1;
-    const mitte = ENDE_P();
-    bald(0.9, () => {
-      textWeg(deine);
-      strom(360, o => textPunkt(deine, o), endePunkt, 0, 1.6, { danach: 'wolke', mitte });
-    });
-    anfrageStarten('eingabe');
-    const anfrage = gs.anfrage = raumFragen('eingabe', { verlauf: gs.verlauf.slice(-8), geoeffnet: [...geoeffnet], ausnahme_verbraucht: gs.ausnahme, absicht: gs.absicht });
-    anfrage.then(a => { if (gs.anfrage === anfrage) gs.antwort = a; });
-  }
-  function antwortZeigen() {
-    const a = gs.antwort;
-    gs.antwort = null; gs.letzte = a;
+  function antwortDa(a) {
+    gs.letzte = a;
     leitungSetzen(4);
     bald(1.6, () => { if (leitStufe === 4) leitungSetzen(5); });
+    bald(9, () => { if (leitStufe === 5) leitungSetzen(-1); });
+  }
+  function themaSchicken() {
+    if (genug()) { zeigeGenug(); return; }
+    gs.zuege++;
+    gs.phase = 'denkt';
+    raumLeeren();
+    worteSteigen(gs.wort);
+    gs.verlauf.push({ wer: 'besucher', text: gs.wort });
+    zeigeDenkt('Der Raum sucht zwei Richtungen', 'Zu „' + gs.wort + '“' + (gs.beobachtung ? ', ausgehend von dem, was du siehst.' : '.'));
+    anfrageStarten('eingabe');
+    const t0 = rz;
+    const anfrage = gs.anfrage = raumFragen('eingabe', {
+      verlauf: gs.verlauf.slice(-8), geoeffnet: [...geoeffnet], ausnahme_verbraucht: gs.ausnahme, absicht: 'bauen',
+      modus: 'werk', bereich: gs.bereich, beobachtung: gs.beobachtung
+    });
+    anfrage.then(a => {
+      if (gs.anfrage !== anfrage || !raumDrinnen) return;
+      bald(Math.max(0, 2.2 - (rz - t0)), () => themaZeigen(a));
+    });
+  }
+  function themaZeigen(a) {
+    antwortDa(a);
     if (a.ausnahme) gs.ausnahme = true;
-    const art = a.art || 'frage';
-    pulsRahmen(0.5);
-    if (art === 'thema' && a.thema && a.richtungen && a.richtungen.length === 2) {
-      gs.thema = a.thema; gs.richtungen = a.richtungen; gs.suchbegriff = a.suchbegriff || a.thema;
-      gs.verlauf.push({ wer: 'raum', text: 'Thema: ' + a.thema + '. Zwei Richtungen: ' + a.richtungen.map(r => r.titel).join(' oder ') + '.' });
-      const teile = [{ t: a.thema, f: '600 92px "IBM Plex Sans", sans-serif', c: '#F6EBD3', lh: 108, ab: 10 }];
-      if (a.antwort) teile.push({ t: a.antwort, f: KLEIN, c: '#E9DFC9', lh: 58, ab: 10 });
-      teile.push({ t: 'ZWEI RICHTUNGEN BIS 2035 · WÄHL EINE', f: MONO, c: '#B49A62', lh: 44 });
-      const t = textHin(teile, { y: ENG() ? 2.5 : 2.5, dist: 3.0 });
-      const ri = richtungenBauen(a.richtungen);
-      const tf = tafelnHolen(a.stuecke, true);
-      wolkeZu([t, ...ri, ...tf]);
-      bald(1.3, () => { t.ziel = 1; });
-      bald(1.7, () => { for (const r of ri) r.ziel = 1; });
-      // Das Signal von heute wird gesucht, während du wählst
-      gs.signal = null; gs.signalFertig = false;
-      const suche = gs.signalAnfrage = raumFragen('signal', { thema: a.thema, suchbegriff: gs.suchbegriff })
-        .then(d => { if (gs.signalAnfrage === suche) { gs.signal = (d && d.signal) || null; gs.signalFertig = true; } return (d && d.signal) || null; });
-      gs.phase = 'wahl';
+    if (a.art !== 'thema' || !a.thema || !a.richtungen || a.richtungen.length < 2) {
+      gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.weiter].filter(Boolean).join(' ') });
+      gs.phase = 'kein-thema';
+      zeige({ kicker: 'Der Raum', antwort: a.antwort || 'Daraus wird diesmal kein Werk.', weiter: a.art === 'ende' ? '' : a.weiter,
+        karten: a.art === 'ende' ? [] : [{ titel: 'Anderes Thema', fn: zeigeBereich }, { titel: 'Mit dem Raum sprechen', fn: () => zeigeSprechen() }] });
       return;
     }
-    const teile = [];
-    if (a.antwort) teile.push({ t: a.antwort, f: a.antwort.length > 110 ? KLEIN : GROSS, c: '#F6EBD3', lh: a.antwort.length > 110 ? 58 : 80, ab: 16 });
-    const genug = gs.zuege >= MAX_ZUEGE;
-    if (art !== 'ende' && !genug && a.weiter) teile.push({ t: a.weiter, f: KLEIN, c: '#D9B978', lh: 58 });
-    if (genug && art !== 'ende') teile.push({ t: 'FÜR HEUTE HAT DER RAUM GENUG GEREDET', f: MONO, c: '#B49A62', lh: 44 });
-    if (!teile.length) teile.push({ t: 'Dann lassen wir es dabei.', f: KLEIN, c: '#E9DFC9', lh: 58 });
-    gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.weiter].filter(Boolean).join(' ') });
-    const t = textHin(teile);
-    const tf = art === 'ende' ? [] : tafelnHolen(a.stuecke, false);
-    wolkeZu([t, ...tf]);
-    bald(1.3, () => { t.ziel = 1; });
-    if (art === 'ende' || genug) {
-      gs.phase = 'ruhe';
-      bald(9, () => { textWeg(t); leitungSetzen(-1); });
-    } else {
-      gs.phase = 'offen';
-      bald(2.4, () => { if (gs.phase === 'offen') leisteAuf(''); });
-    }
+    gs.thema = a.thema; gs.richtungen = a.richtungen; gs.suchbegriff = a.suchbegriff || a.thema;
+    gs.verlauf.push({ wer: 'raum', text: 'Thema: ' + a.thema + '. Zwei Richtungen: ' + a.richtungen.map(r => r.titel).join(' oder ') + '.' });
+    // Die Wände setzen sich zusammen
+    const wolke = holSp.filter(sp => sp.modus === 'wolke' || sp.danach === 'wolke');
+    for (const sp of wolke) { sp.ab = rz + Math.random() * 0.8; sp.ziel = { punkt: wandPunktRaum }; sp.dauer = 1.3 + Math.random() * 0.7; }
+    strom(380, o => o.copy(W_(MITTE.x, MITTE.y, MITTE.z)).add(_v.set((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3)), wandPunktRaum, 0.1, 1.8);
+    raumZustand.wandZiel = 1;
+    pulsRahmen(0.5);
+    // Titel des Themas über dem Raum, die zwei Durchgänge öffnen sich
+    const kopf = textImRaum([{ t: a.thema, f: '600 92px "IBM Plex Sans", sans-serif', c: '#F6EBD3', lh: 108 }], 0, 3.95, -1.6, 5.2);
+    bald(1.2, () => { kopf.ziel = 1; });
+    durchgaenge.forEach((d, i) => {
+      d.ziel = 1; d.glanz = 0;
+      const p = d.g.position;
+      d.titel = textImRaum([{ t: a.richtungen[i].titel, f: '600 76px "IBM Plex Sans", sans-serif', c: '#F6EBD3', lh: 90 }], p.x, 3.1, p.z + 0.05, 2.7);
+      d.titel.mesh.rotation.y = d.g.rotation.y; d.titel.mesh.updateMatrixWorld(true);
+      bald(1.6 + i * 0.3, () => { if (d.titel) d.titel.ziel = 1; });
+    });
+    // Das Signal von heute wird gesucht, während du wählst
+    gs.signal = null; gs.signalFertig = false;
+    const suche = gs.signalAnfrage = raumFragen('signal', { thema: a.thema, suchbegriff: gs.suchbegriff })
+      .then(d => { if (gs.signalAnfrage === suche) { gs.signal = (d && d.signal) || null; gs.signalFertig = true; } return (d && d.signal) || null; });
+    gs.phase = 'richtung';
+    zeige({ kicker: 'Ein Werk auf Zeit · 3 von 3 · ' + a.thema, frage: 'Wohin könnte es gehen?', unter: (a.antwort ? a.antwort + ' ' : '') + 'Zwei Richtungen bis 2035. Wähl eine.',
+      karten: a.richtungen.map((r, i) => ({ titel: r.titel, unter: r.satz, fn: () => richtungWaehlen(i) })),
+      links: [{ text: 'Anderes Thema', fn: zeigeBereich }] });
   }
   function richtungWaehlen(i) {
-    if (gs.phase !== 'wahl') return;
+    if (gs.phase !== 'richtung') return;
     const r = gs.richtungen[i];
     if (!r) return;
-    leisteZu();
-    gs.richtung = r; gs.szene = null;
-    pulsRahmen(0.6);
+    gs.phase = 'baut'; gs.richtung = r;
     gs.verlauf.push({ wer: 'besucher', text: 'Gewählt: ' + r.titel });
-    const mitte = new THREE.Vector3(RX + 0.2, RY, HALL.zEnd + 1.3);
-    for (const t of texte) {
-      if (t.bleibt) continue;
-      if (t.richtung === i) strom(300, o => textPunkt(t, o), o => o.copy(mitte).add(_v.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8)), 0.1, 1.9, { danach: 'wolke', mitte });
-      else if (t.ziel > 0) strom(70, o => textPunkt(t, o), endePunkt, 0, 1.6);
-      textWeg(t);
-    }
-    tafelnZurueck();
-    const r0 = rahmenStand(true);
-    gs.stand.copy(r0.p).setY(0); gs.blick.copy(r0.blick);
-    zumRahmen(true);
-    gs.phase = 'baut'; gs.bautSeit = rz;
+    pulsRahmen(0.6);
+    const d = durchgaenge[i];
+    d.glanz = 1;
+    durchgaenge.forEach((x, j) => { if (j !== i) { x.ziel = 0; if (x.titel) textWeg(x.titel); } });
+    // Vorläufig färbt sich der Raum nach der Seite der Wahl, die Szene bringt die genaue Stimmung
+    stimmungSetzen({ farbe: i === 0 ? 'warm' : 'kuehl' });
+    strom(260, o => { o.set((Math.random() - 0.5) * 1.3, 0.2 + Math.random() * 2.4, 0); return d.g.localToWorld(o); }, o => o.copy(W_(0, 2.15, -1.6)).add(_v.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.2)), 0.1, 1.9, { danach: 'wolke', mitte: W_(0, 2.2, -1.2) });
+    zeigeDenkt('Der Raum baut dein Werk', r.titel + '. Er sucht dazu ein Signal von heute.');
     anfrageStarten('szene');
     // Auf das Signal warten, aber nicht ewig
     const signalDa = gs.signalFertig ? Promise.resolve(gs.signal) : Promise.race([gs.signalAnfrage || Promise.resolve(null), new Promise(res => setTimeout(() => res(null), 8000))]);
-    const t0 = performance.now();
-    const bau = gs.bau = signalDa.then(sig => raumFragen('szene', { thema: gs.thema, richtung: r, signal: sig }).then(d => Object.assign(d, { signal: sig, ms: performance.now() - t0 })));
-    bau.then(d => { if (gs.bau === bau) gs.szene = d; });
+    const t0 = performance.now(), rz0 = rz;
+    const bau = gs.bau = signalDa.then(sig => raumFragen('szene', { thema: gs.thema, richtung: r, signal: sig, bereich: gs.bereich, beobachtung: gs.beobachtung })
+      .then(x => Object.assign(x, { signal: sig, ms: performance.now() - t0 })));
+    bau.then(x => {
+      if (gs.bau !== bau || !raumDrinnen) return;
+      bald(Math.max(0, 2.6 - (rz - rz0)), () => werkZeigen(x));
+    });
   }
-  function szeneZeigen() {
-    const d = gs.szene;
-    gs.szene = null; gs.letzte = d;
-    leitungSetzen(4);
-    bald(1.6, () => { if (leitStufe === 4) leitungSetzen(5); });
-    if (!d || !d.szene) {
-      gs.phase = 'ruhe';
-      kurzSagen('Das Stück ist diesmal nicht entstanden. Versuch es mit einem anderen Thema.');
-      for (const sp of holSp) if (sp.modus === 'wolke' || sp.danach === 'wolke') { sp.ab = rz + Math.random() * 0.6; sp.ziel = rahmenZiel; sp.dauer = 1.4; }
-      bald(6, () => leitungSetzen(-1));
+  function werkZeigen(x) {
+    antwortDa(x);
+    if (!x || !x.szene) {
+      gs.phase = 'kein-werk';
+      zeige({ kicker: 'Der Raum', antwort: 'Das Werk ist diesmal nicht entstanden. Versuch es mit einem anderen Thema.', karten: [{ titel: 'Anderes Thema', fn: zeigeBereich }] });
       return;
     }
-    gs.verlauf.push({ wer: 'raum', text: 'Das zwölfte Stück: ' + d.titel });
-    wolkeZu([rahmenZiel]);
-    bald(1.8, () => stueckSetzen(d, d.signal));
-    bald(12, () => { if (gs.phase === 'fertig') leitungSetzen(-1); });
+    gs.verlauf.push({ wer: 'raum', text: 'Ein Werk auf Zeit: ' + x.titel });
+    stimmungSetzen(x.stimmung || { farbe: gs.richtungen.indexOf(gs.richtung) === 0 ? 'warm' : 'kuehl' });
+    const tex = stueckTextur(x, x.signal);
+    if (gs.stueck && gs.stueck.tex) gs.stueck.tex.dispose();
+    gs.stueck = { tex, titel: x.titel, signal: x.signal };
+    werkMat.map = tex; werkMat.needsUpdate = true;
+    for (const sp of holSp) if (sp.modus === 'wolke' || sp.danach === 'wolke') { sp.ab = rz + Math.random() * 0.6; sp.ziel = werkZiel; sp.dauer = 1.2 + Math.random() * 0.6; }
+    bald(1.4, () => { raumZustand.werkZiel = 1; });
+    durchgaenge.forEach(d => { d.ziel = 0; if (d.titel) { textWeg(d.titel); d.titel = null; } });
+    for (const t of texte) if (!t.bleibt) textWeg(t);
+    // Näher heran, damit man lesen kann
+    if (!window.__handy) bald(1.8, () => raumFahrt(STAND_NAH, 2.2));
     gs.phase = 'fertig';
+    bald(2.2, zeigeFertig);
   }
-  // Wer weitergeht, lässt es: Die Worte zerfallen und treiben zurück ins Ungebaute
-  function lassen() {
-    leisteZu();
-    for (const t of texte) if (!t.bleibt && t.ziel > 0) {
-      strom(200, o => textPunkt(t, o), endePunkt, 0, 1.8);
-      textWeg(t);
-    }
-    tafelnZurueck();
-    gs.phase = 'ruhe';
+  function zeigeFertig() {
+    gs.phase = 'fertig';
+    const s = gs.stueck;
+    const karten = [{ titel: 'Als Bild sichern', fn: bildSichern }];
+    if (window.__handy) karten.unshift({ titel: 'Groß lesen', fn: () => { leseBild.src = lesbarTextur(); leseBlatt.style.display = 'flex'; leseSeit = performance.now(); } });
+    if (s && s.signal && s.signal.url) karten.push({ titel: 'Signal ansehen', unter: 'öffnet extern', fn: () => window.open(s.signal.url, '_blank', 'noopener') });
+    zeige({ kicker: 'Dein Werk auf Zeit', frage: s ? s.titel : '', karten,
+      links: [{ text: 'Neues Werk', fn: () => { raumAufAnfang(); zeigeBereich(); } }, { text: 'Mit dem Raum sprechen', fn: () => zeigeSprechen() }] });
+  }
+  function zeigeSprechen(a) {
+    if (genug() && !a) { zeigeGenug(); return; }
+    gs.phase = 'sprechen';
+    zeige({ kicker: 'Mit dem Raum sprechen', frage: a ? '' : 'Was möchtest du wissen?', unter: a ? '' : 'Über die Werkstatt, die Stücke oder wie hier gearbeitet wird.',
+      antwort: a ? (a.antwort || '') : '', weiter: a ? a.weiter : '',
+      karten: a && a.stuecke && a.stuecke.length ? a.stuecke.map(s => {
+        const st = stations.find(o => o.ex && o.ex.id === s.id);
+        return { titel: 'Im Gang: ' + (st ? st.ex.titel : s.id), unter: s.satz, fn: () => raumVerlassen(st) };
+      }) : [],
+      eingabe: genug() ? null : { platz: a ? 'Noch eine Frage' : 'Zum Beispiel: Wie arbeitet er?', knopf: 'Fragen', fn: frageSchicken },
+      links: [{ text: 'Lieber ein Werk bauen', fn: zeigeBereich }] });
+  }
+  function frageSchicken(t) {
+    if (genug()) { zeigeGenug(); return; }
+    gs.zuege++;
+    gs.phase = 'denkt';
+    worteSteigen(t);
+    gs.verlauf.push({ wer: 'besucher', text: t });
+    zeigeDenkt('Der Raum denkt nach', '„' + t + '“');
+    anfrageStarten('eingabe');
+    const t0 = rz;
+    const anfrage = gs.anfrage = raumFragen('eingabe', { verlauf: gs.verlauf.slice(-8), geoeffnet: [...geoeffnet], ausnahme_verbraucht: gs.ausnahme, absicht: 'fragen', modus: 'sprechen' });
+    anfrage.then(a => {
+      if (gs.anfrage !== anfrage || !raumDrinnen) return;
+      bald(Math.max(0, 1.8 - (rz - t0)), () => {
+        // Wer im Gespräch ein Thema nennt, bekommt gleich die zwei Richtungen
+        if (a.art === 'thema' && a.richtungen && a.richtungen.length === 2) { gs.wort = t; gs.bereich = 'anderes'; gs.beobachtung = ''; themaZeigen(a); return; }
+        antwortDa(a);
+        if (a.ausnahme) gs.ausnahme = true;
+        gs.verlauf.push({ wer: 'raum', text: [a.antwort, a.weiter].filter(Boolean).join(' ') });
+        if (a.art === 'ende') { gs.phase = 'ende'; zeige({ kicker: 'Der Raum', antwort: a.antwort || 'Dann lassen wir es dabei.' }); return; }
+        zeigeSprechen(a);
+      });
+    });
+  }
+  // Ein neues Werk: der Raum wird wieder ungebaut
+  function raumAufAnfang() {
+    raumLeeren();
+    raumZustand.wandZiel = 0; raumZustand.werkZiel = 0;
+    stimmungSetzen(null);
+    if (!window.__handy) raumFahrt(STAND_FERN, 1.6);
+    wolkeSammeln();
+  }
+  const wolkeSammeln = () => strom(260, o => o.copy(W_((Math.random() - 0.5) * 14, Math.random() * 5, -2 + (Math.random() - 0.5) * 10)), o => o.copy(W_(MITTE.x, MITTE.y, MITTE.z)).add(_v.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 2)), 0, 2.2, { danach: 'wolke', mitte: W_(MITTE.x, MITTE.y + 0.5, MITTE.z) });
+
+  // ------------------------------------------------------------- Hinein und hinaus
+  const raumFahrt = (standLokal, dauer) => {
+    const bl = standLokal === STAND_NAH ? BLICK_NAH : BLICK;
+    const p = W_(standLokal.x, standLokal.y, standLokal.z), b = W_(bl.x, bl.y, bl.z);
+    const zielQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p, b, HOCH));
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ, t: 0, dauer, hoehe: p.y };
+  };
+  const kameraSetzen = (p, b) => { camera.position.copy(p); camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(p, b, HOCH)); };
+  // Am Rechner gibt der Raum die Maus frei, damit man klicken kann
+  controls.addEventListener('unlock', () => { if (raumDrinnen || raumWechsel) { paused = false; resume.style.display = 'none'; } });
+  function raumBetreten() {
+    if (!HOLEN || !raumWach || raumDrinnen || raumWechsel || !unlocked) return;
+    raumWechsel = true;
+    pulsRahmen(1.2);
+    const p = new THREE.Vector3(RX, EYE, HALL.zEnd + 0.7);
+    const zielQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p, new THREE.Vector3(RX, EYE - 0.1, HALL.zEnd - 2), HOCH));
+    const dauer = 0.9 + Math.min(1.4, camera.position.distanceTo(p) / 14);
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ, t: 0, dauer };
+    vel.set(0, 0, 0);
+    for (const k in keys) keys[k] = false;
+    actionEl.style.opacity = 0; lastHud = '';
+    setTimeout(() => { blende.style.opacity = 1; }, Math.max(0, dauer * 1000 - 450));
+    setTimeout(() => {
+      raumDrinnen = true; window.__raumDrinnen = true;
+      try { if (controls.isLocked) controls.unlock(); } catch (e) {}
+      holFlug = null;
+      raumGruppe.visible = true;
+      const start = window.__handy ? new THREE.Vector3(0, EYE, 7.4) : STAND_FERN;
+      kameraSetzen(W_(start.x, start.y + 0.4, start.z + 1.6), W_(BLICK.x, BLICK.y, BLICK.z));
+      raumFahrt(start, 1.6);
+      document.getElementById('aim').style.display = 'none';
+      document.getElementById('hint').style.opacity = 0;
+      fragKnopf.style.display = 'none';
+      raumZustand.bodenZiel = 1;
+      if (gs.stueck) { raumZustand.wandZiel = 1; raumZustand.werkZiel = 1; }
+      wolkeSammeln();
+      blende.style.opacity = 0;
+      raumWechsel = false;
+      setTimeout(() => { if (raumDrinnen) { if (gs.stueck && gs.phase === 'fertig') zeigeFertig(); else zeigeStart(); } }, 700);
+    }, dauer * 1000 + 120);
+  }
+  function raumVerlassen(zuStation) {
+    if (!raumDrinnen || raumWechsel) return;
+    raumWechsel = true;
+    dlg.style.display = 'none';
+    D.input.blur();
+    // Am Rechner gleich wieder die Maus fangen: Das geht nur direkt im Klick
+    if (!noLockMode && !window.__handy) { try { controls.lock(); } catch (e) {} }
+    blende.style.opacity = 1;
     leitungSetzen(-1);
+    setTimeout(() => {
+      raumDrinnen = false; window.__raumDrinnen = false;
+      raumVerlassenUm = rz;
+      raumGruppe.visible = false;
+      holFlug = null;
+      holSp = []; holMesh.count = 0; holMesh.visible = false;
+      for (const t of texte) if (!t.bleibt) textWeg(t);
+      if (gs.phase !== 'fertig') { gs.phase = 'ruhe'; raumZustand.wandZiel = 0; }
+      if (zuStation) holHingehen(zuStation);
+      else kameraSetzen(new THREE.Vector3(RX + 0.6, EYE, HALL.zEnd + 3.4), new THREE.Vector3(RX + 0.3, EYE - 0.05, HALL.zEnd));
+      document.getElementById('aim').style.display = 'block';
+      if (window.__handy) fragKnopf.style.display = 'block';
+      blende.style.opacity = 0;
+      raumWechsel = false;
+    }, 600);
   }
+  addEventListener('keydown', e => { if (raumDrinnen && e.key === 'Escape') raumVerlassen(); });
+  // Klicks im Raum: das Werk antippen zum Lesen, einen Durchgang anklicken zum Wählen
+  const raumZeiger = { x: 0, y: 0, unten: false };
+  renderer.domElement.addEventListener('pointerdown', e => { if (!raumDrinnen) return; raumZeiger.x = e.clientX; raumZeiger.y = e.clientY; raumZeiger.unten = true; });
+  addEventListener('pointerup', e => {
+    if (!raumDrinnen || !raumZeiger.unten) return;
+    raumZeiger.unten = false;
+    if (Math.abs(e.clientX - raumZeiger.x) + Math.abs(e.clientY - raumZeiger.y) > 14) return;
+    raycaster.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+    const ziele = [werkMesh, ...durchgaenge.map(d => d.rahmen)];
+    const hit = raycaster.intersectObjects(ziele, false)[0];
+    if (!hit) return;
+    if (hit.object === werkMesh && raumZustand.werk > 0.5 && gs.stueck) {
+      if (window.__handy) { leseBild.src = lesbarTextur(); leseBlatt.style.display = 'flex'; leseSeit = performance.now(); }
+      else raumFahrt(STAND_NAH, 1.2);
+    } else {
+      const i = durchgaenge.findIndex(d => d.rahmen === hit.object);
+      if (i >= 0 && durchgaenge[i].k > 0.5) richtungWaehlen(i);
+    }
+  });
+  const leseBlatt = document.createElement('div');
+  leseBlatt.style.cssText = 'position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,8,6,.93);padding:4vw;';
+  const leseBild = document.createElement('img');
+  leseBild.style.cssText = 'max-width:96vw;max-height:84vh;box-shadow:0 0 40px rgba(0,0,0,.5);';
+  const leseZu = document.createElement('div');
+  leseZu.textContent = 'Tippen schließt';
+  leseZu.style.cssText = 'font:400 11px "IBM Plex Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#B49A62;';
+  leseBlatt.append(leseBild, leseZu);
+  document.body.appendChild(leseBlatt);
+  let leseSeit = 0;
+  // Der Klick, der das Blatt geöffnet hat, schließt es nicht gleich wieder
+  leseBlatt.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - leseSeit > 450) leseBlatt.style.display = 'none'; });
+
+  // Boden, Wände, Durchgänge und Werk blenden weich, das Licht folgt der Stimmung
+  const raumTick = dt => {
+    if (!raumGruppe.visible) return;
+    const z = raumZustand, f = Math.min(1, dt * 1.6);
+    z.boden += (z.bodenZiel - z.boden) * f;
+    z.wand += (z.wandZiel - z.wand) * Math.min(1, dt * 0.9);
+    z.werk += (z.werkZiel - z.werk) * Math.min(1, dt * 1.2);
+    raumFarbe.lerp(raumFarbeZiel, Math.min(1, dt * 0.8));
+    raumHell += (raumHellZiel - raumHell) * Math.min(1, dt * 0.8);
+    const atem = 0.5 + 0.5 * Math.sin(rz * 1.1);
+    bodenMat.opacity = 0.16 * z.boden;
+    bodenMat.color.setRGB(0.85, 0.72, 0.47).multiply(raumFarbe);
+    fleckMat.opacity = (0.16 + 0.05 * atem + 0.18 * z.wand) * z.boden * raumHell;
+    fleckMat.color.copy(raumFarbe);
+    wandMat.opacity = 0.96 * z.wand;
+    wandMat.color.copy(raumFarbe).multiplyScalar(raumHell);
+    werkMat.opacity = z.werk; werkRahmenMat.opacity = z.werk;
+    werkMesh.visible = werkRahmen.visible = z.werk > 0.003;
+    durchgaenge.forEach(d => {
+      d.k += (d.ziel - d.k) * Math.min(1, dt * (d.ziel ? 1.4 : 3));
+      d.glanz = Math.max(0, d.glanz - dt * 0.5);
+      d.rahmenM.opacity = d.k * (0.75 + 0.25 * atem + 0.8 * d.glanz);
+      d.dunstM.opacity = d.k * (0.28 + 0.12 * atem + 0.5 * d.glanz);
+      d.g.visible = d.k > 0.003;
+    });
+  };
 
   const sekunden = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
   const leitungTick = () => {
@@ -4669,7 +4844,7 @@ if (TEXTSTART) {
     if (holFlug) {
       holFlug.t += dt;
       const s = easeInOut(Math.min(1, holFlug.t / holFlug.dauer));
-      camera.position.lerpVectors(holFlug.vonP, holFlug.zielP, s); camera.position.y = EYE;
+      camera.position.lerpVectors(holFlug.vonP, holFlug.zielP, s); camera.position.y = holFlug.hoehe ?? EYE;
       camera.quaternion.slerpQuaternions(holFlug.vonQ, holFlug.zielQ, s);
       if (s >= 1) holFlug = null;
     }
@@ -4694,15 +4869,10 @@ if (TEXTSTART) {
     // Der Rahmen ist nur da, wenn der Dienst da ist. Solange es baut, atmet er.
     rahmenK += ((unlocked && raumWach ? 1 : 0) - rahmenK) * Math.min(1, dt * 1.5);
     rahmenTick(dt);
-    if (!raumWach && (gs.phase === 'offen' || gs.phase === 'wahl')) lassen();
-
-    // Antwort da und die Leitung lange genug zu sehen
-    if (gs.phase === 'raus' && gs.antwort && rz - gs.rausSeit > 2.4) antwortZeigen();
-    if (gs.phase === 'baut' && gs.szene && !holFlug && rz - gs.bautSeit > 2.6) szeneZeigen();
-    // Wer weitergeht, lässt es
-    const weg = Math.hypot(camera.position.x - gs.stand.x, camera.position.z - gs.stand.z);
-    if ((gs.phase === 'offen' || gs.phase === 'wahl') && !holFlug && weg > 7) lassen();
-    if ((gs.phase === 'ruhe' || gs.phase === 'fertig') && tafeln.some(t => t.ziel === 1) && !holFlug && weg > 7) { tafelnZurueck(); for (const t of texte) if (!t.bleibt) textWeg(t); }
+    raumTick(dt);
+    // Wer im Gang auf die Tür zugeht, tritt ein
+    if (!raumDrinnen && !raumWechsel && raumWach && unlocked && !paused && !holFlug && !aussenAktiv && !kinoFilm && rz - raumVerlassenUm > 3
+      && Math.abs(camera.position.x - RX) < RW / 2 + 0.2 && camera.position.z - HALL.zEnd < 1.35 && camera.position.y > -10) raumBetreten();
     leitungTick();
 
     // Stücke an der Wand leuchten auf, wenn sie gehen oder ankommen
@@ -4746,7 +4916,7 @@ if (TEXTSTART) {
       if (sp.modus === 'wolke') {
         if (sp.ab >= 0 && rz >= sp.ab && sp.ziel) {
           wolkenPunkt(sp, rz, sp.a);
-          if (sp.ziel.g) tafelPunkt(sp.ziel, sp.b); else textPunkt(sp.ziel, sp.b);
+          if (sp.ziel.punkt) sp.ziel.punkt(sp.b); else if (sp.ziel.g) tafelPunkt(sp.ziel, sp.b); else textPunkt(sp.ziel, sp.b);
           bogen(sp); sp.modus = 'flug'; sp.ein = false; sp.danach = ''; sp.t0 = rz;
         } else {
           hell = wolkenPunkt(sp, rz, _p) * 0.85;
@@ -4778,16 +4948,16 @@ if (TEXTSTART) {
     if (holMesh.instanceColor) holMesh.instanceColor.needsUpdate = true;
     holMesh.visible = n > 0;
   });
-  // Zum Testen: window.__raum.oeffnen('bauen'), .sagen('Pflege'), .waehlen(0)
+  // Zum Testen: window.__raum.betreten(), .waehle('werk'), .thema('Pflege', 'arbeit', 'beobachtung'), .richtung(0)
   window.__raum = {
-    oeffnen: a => raumOeffnen(a || '', true),
-    sagen: t => { if (gs.phase === 'ruhe' || gs.phase === 'fertig') raumOeffnen('', false); besucherSagt(t); },
-    waehlen: i => richtungWaehlen(i),
-    phase: () => gs.phase, verlauf: () => gs.verlauf, sichern: bildSichern,
-    tafeln: () => tafeln.map(t => ({ id: t.st.ex.id, x: +t.g.position.x.toFixed(2), z: +t.g.position.z.toFixed(2), k: +t.k.toFixed(2), sichtbar: t.g.visible })),
-    richtungen: () => texte.filter(t => t.richtung !== undefined).map(t => ({ i: t.richtung, x: +t.mesh.position.x.toFixed(2), y: +t.mesh.position.y.toFixed(2), z: +t.mesh.position.z.toFixed(2), k: +t.k.toFixed(2) })),
+    betreten: () => raumBetreten(), verlassen: () => raumVerlassen(),
+    phase: () => gs.phase, drinnen: () => raumDrinnen, verlauf: () => gs.verlauf, sichern: bildSichern,
+    thema: (wort, bereich, beob) => { gs.bereich = bereich || 'anderes'; gs.wort = wort; gs.beobachtung = beob || ''; themaSchicken(); },
+    richtung: i => richtungWaehlen(i), frage: t => frageSchicken(t),
+    dialog: () => ({ sichtbar: dlg.style.display !== 'none', kicker: D.kicker.textContent, frage: D.frage.textContent, karten: [...D.karten.children].map(b => b.textContent), eingabe: D.form.style.display !== 'none' }),
     stueck: () => gs.stueck ? { titel: gs.stueck.titel, signal: !!gs.stueck.signal } : null,
-    rahmen: () => ({ k: +rahmenSt.k.toFixed(2), sichtbar: rahmenSt.group.visible, wach: raumWach, chips: rahmenChips.length })
+    rahmen: () => ({ k: +rahmenSt.k.toFixed(2), sichtbar: rahmenSt.group.visible, wach: raumWach }),
+    zustand: () => JSON.parse(JSON.stringify(raumZustand))
   };
 
   const FUEHRUNG = !HOLEN && (_wahl.get('fuehrung') ? _wahl.get('fuehrung') !== '0' : VORSCHAU_NEU);
@@ -5093,7 +5263,7 @@ function tick() {
     if (!sealed && introT >= T.unlock + 0.6) sealMaterials();
   }
 
-  if (unlocked && !aussenAktiv && !kinoFilm && !holFlug && dt > 0) {
+  if (unlocked && !aussenAktiv && !kinoFilm && !holFlug && !window.__raumDrinnen && dt > 0) {
     const speed = 3.1;
     const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const dreh = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
