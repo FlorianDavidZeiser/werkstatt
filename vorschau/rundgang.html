@@ -4229,7 +4229,11 @@ if (TEXTSTART) {
   const hinweisZeigen = () => {
     const h = document.getElementById('hint');
     if (!h || losOffen) return;
-    h.textContent = window.__handy ? 'Der Raum baut dir ein Stück · Rahmen antippen' : 'Der Raum baut dir ein Stück · Rahmen anklicken oder F';
+    // Am Handy zwei Zeilen: der Satz, darunter was zu tun ist
+    if (window.__handy) {
+      h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir\nRahmen antippen';
+      h.style.whiteSpace = 'pre-line'; h.style.width = '84vw'; h.style.boxSizing = 'border-box'; h.style.textAlign = 'center'; h.style.lineHeight = '1.7';
+    } else h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir · Rahmen anklicken oder F';
     h.style.opacity = 1;
     setTimeout(() => { h.style.opacity = 0; }, 6500);
   };
@@ -4284,7 +4288,7 @@ if (TEXTSTART) {
     // Splitter auf ihren Bahnen
     const sichtbar = rahmenK * wach;
     if (sichtbar < 0.01) { bahnMesh.visible = false; return; }
-    const amRand = gebaut ? 1 : THREE.MathUtils.smoothstep(9 - d, 0, 4);
+    const amRand = gebaut ? 1 : THREE.MathUtils.smoothstep(13 - d, 0, 5);
     const zusammen = gs.phase === 'baut' ? 0.45 : 1;
     const RAND_W = RW / 2 + 0.2, RAND_H = RH / 2 + 0.2, UMFANG = 4 * (RAND_W + RAND_H);
     const anzahl = gebaut ? 14 : BAHN_N;
