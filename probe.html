@@ -770,7 +770,7 @@ const controls = new PointerLockControls(camera, document.body);
 
 // ------------------------------------------------------------------- Lichter
 const WEICH = new URLSearchParams(location.search).get('licht') !== 'alt';
-// Probe: vorberechnetes Licht aus Blender. Mit ?licht=live der bisherige Look zum Vergleich.
+// Vorberechnetes Licht aus Blender. Mit ?licht=live der frühere Look zum Vergleich.
 const GEBACKEN = WEICH && new URLSearchParams(location.search).get('licht') !== 'live';
 // Helles, warmes Raumlicht; die Werkstattlampen setzen Akzente.
 const HEMI_MAX = WEICH ? 2.75 : 2.4;
@@ -1226,7 +1226,7 @@ ceiling.rotation.x = Math.PI / 2;
 ceiling.position.set(0, HALL.height, floorZ);
 building.add(ceiling);
 
-// Boden. Probe: gescannte Holzböden von Poly Haven (CC0) mit Relief, Glanz und Spiegelung.
+// Boden: gescannte Holzböden von Poly Haven (CC0) mit Relief, Glanz und Spiegelung.
 // ?boden=alt zeigt den bisherigen Boden, ?boden=dielen die schlichten Dielen statt Fischgrät.
 const BODEN = (() => {
   const w = new URLSearchParams(location.search).get('boden');
@@ -3483,7 +3483,7 @@ ebeneBauen(-(HALL.halfWWide - 0.21), HALL.zEnd + 5.6, Math.PI / 2);
 // Das ungebaute Ende: Tür in der Stirnwand, lose Splitter dahinter
 endeBauen();
 
-// ------------------------------------------------ Spiegelung im Boden (Probe)
+// ------------------------------------------------ Spiegelung im Boden
 // Der Raum wird ein zweites Mal gezeichnet, gespiegelt am Boden und in kleiner Auflösung.
 // Der Boden mischt dieses Bild nach Blickwinkel (Fresnel) und Rauheit unscharf ein.
 // Die Auflösung folgt den Qualitätsstufen, auf der sparsamsten ist die Spiegelung aus.
@@ -3546,7 +3546,6 @@ const spiegelHilfe = {
   blick: new THREE.Vector3(), ziel: new THREE.Vector3(), rot: new THREE.Matrix4(), clip: new THREE.Vector4(), q: new THREE.Vector4(),
   bias: new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), groesse: new THREE.Vector2()
 };
-window.__spiegel = spiegel;
 function spiegelGroesse() {
   if (!SPIEGEL) return;
   spiegel.an = spiegel.skala > 0;
@@ -3723,7 +3722,7 @@ if (WEICH) {
 }
 
 
-// ------------------------------------------------------- Gebackenes Licht (Probe)
+// ------------------------------------------------------- Gebackenes Licht
 // Wände, Boden, Decke, Sockel und Laibungen bekommen eine zweite UV-Lage (uv1) in einem
 // gemeinsamen Atlas. Die Packung ist deterministisch: Hier im Browser und beim Backen in
 // Blender entsteht dieselbe Lage. Nur Flächen, die in den Gang zeigen, bekommen Platz.
@@ -4668,7 +4667,7 @@ if (TEXTSTART) {
     }, 1024, 1024);
     let boden;
     if (bodenLade) {
-      // Probe: dasselbe Parkett wie im Gang, mit Spiegelung. Das Licht liegt als weicher Verlauf darauf:
+      // Dasselbe Parkett wie im Gang, mit Spiegelung. Das Licht liegt als weicher Verlauf darauf:
       // hell in der Mitte unter dem Licht, dunkler nach außen, an der Wand ein warmer Schein von oben.
       const lichtTex = canvasTexture((ctx, w, h) => {
         const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);

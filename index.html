@@ -166,7 +166,7 @@
     <h1>Aus der Werkstatt</h1>
   <p class="sub">Ein Rundgang durch drei Räume, mit allen Stücken von 2022 bis 2026.</p>
   <p class="sub">Die Werkstatt ist interaktiv. Die Stücke lassen sich öffnen, abspielen und ausprobieren.</p>
-  <p class="steuer">Gehen und drehen mit den Pfeiltasten.<br>Umschauen mit Maus oder Touchpad.<br>Klick oder Enter öffnet ein Stück, Esc gibt die Maus frei.</p>
+  <p class="steuer">Gehen mit den Pfeiltasten oder WASD.<br>Umschauen mit der Maus oder dem Touchpad.<br>Ein Stück anklicken, um es zu öffnen. Esc gibt die Maus frei.</p>
   <button id="enterBtn" disabled>Wird vorbereitet &hellip;</button>
   <div id="loadbar"><i></i></div>
   <a class="backlink" href="index.html">Zur Startseite</a>
@@ -175,7 +175,7 @@
 <pre id="code" aria-hidden="true"></pre>
 <div id="vig"></div>
 <div id="fader"></div>
-<div id="hint">Pfeiltasten gehen und drehen &nbsp;&middot;&nbsp; Maus umschauen &nbsp;&middot;&nbsp; Klick oder Enter öffnet ein Stück</div>
+<div id="hint">Pfeiltasten oder WASD: gehen &nbsp;&middot;&nbsp; Maus: umschauen &nbsp;&middot;&nbsp; Klick: Stück öffnen</div>
 <div id="resume"><span>Klicken zum Fortsetzen</span><a href="index.html">Zur Startseite</a><a href="impressum.html">Impressum &amp; Datenschutz</a></div>
 <div id="aim"></div>
 <div id="action"></div>
@@ -270,6 +270,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /* __EXPONATE_FALLBACK_START__
@@ -769,6 +770,8 @@ const controls = new PointerLockControls(camera, document.body);
 
 // ------------------------------------------------------------------- Lichter
 const WEICH = new URLSearchParams(location.search).get('licht') !== 'alt';
+// Vorberechnetes Licht aus Blender. Mit ?licht=live der frühere Look zum Vergleich.
+const GEBACKEN = WEICH && new URLSearchParams(location.search).get('licht') !== 'live';
 // Helles, warmes Raumlicht; die Werkstattlampen setzen Akzente.
 const HEMI_MAX = WEICH ? 2.75 : 2.4;
 const hemi = new THREE.HemisphereLight(0xfff4e4, 0xb9a88e, 0);
@@ -1104,7 +1107,7 @@ const texWand = canvasTexture((ctx, w, h) => {
 }, 8, 512);
 
 const matDark = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const matWand = new THREE.MeshStandardMaterial({ color: PAL.wand, map: texWand, roughness: 0.95, metalness: 0 });
+const matWand = new THREE.MeshStandardMaterial({ color: PAL.wand, map: GEBACKEN ? null : texWand, roughness: 0.95, metalness: 0 });
 // Rauputz: eine kachelbare Wolkentextur, über die Lage im Raum abgetastet. Sie macht die Wand
 // leicht fleckig und trägt das warme Licht, das oben aus der Voute kommt.
 const putzUni = { uPutz: { value: null }, uLicht: { value: 0 } };
@@ -1223,11 +1226,41 @@ ceiling.rotation.x = Math.PI / 2;
 ceiling.position.set(0, HALL.height, floorZ);
 building.add(ceiling);
 
-texBoden.repeat.set((WW * 2 + 0.6) / 1.9, floorLen / 4.4);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.6, floorLen),
-  new THREE.MeshStandardMaterial({ map: texBoden, roughness: 0.38, metalness: 0.05 }));
+// Boden: gescannte Holzböden von Poly Haven (CC0) mit Relief, Glanz und Spiegelung.
+// ?boden=alt zeigt den bisherigen Boden, ?boden=dielen die schlichten Dielen statt Fischgrät.
+const BODEN = (() => {
+  const w = new URLSearchParams(location.search).get('boden');
+  return ['alt', 'fisch', 'dielen'].includes(w) ? w : (GEBACKEN ? 'fisch' : 'alt');
+})();
+let floorMat, bodenLade = null;
+if (BODEN === 'alt') {
+  texBoden.repeat.set((WW * 2 + 0.6) / 1.9, floorLen / 4.4);
+  floorMat = new THREE.MeshStandardMaterial({ map: texBoden, roughness: 0.38, metalness: 0.05 });
+} else {
+  const kachel = { fisch: 3.4, dielen: 1.7 }[BODEN];
+  const lader = new THREE.TextureLoader();
+  // Breite und Länge in Metern; die Kachel des Musters ist bei Fischgrät 3,4 m, bei Dielen 1,7 m
+  const lade = (teil, farbig, breite = WW * 2 + 0.6, laenge = floorLen) => {
+    const t = lader.load('licht/boden/' + BODEN + '_' + teil + '.webp?v=1');
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(breite / kachel, laenge / kachel);
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    if (farbig) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const arm = lade('arm', false);
+  const ton = new URLSearchParams(location.search).get('ton');
+  floorMat = new THREE.MeshStandardMaterial({
+    map: lade('farbe', true), normalMap: lade('relief', false), roughnessMap: arm, aoMap: arm, aoMapIntensity: 0.9,
+    color: new THREE.Color(ton ? '#' + ton : (BODEN === 'fisch' ? '#8a7c70' : '#a39486')), roughness: 1, metalness: 0
+  });
+  bodenLade = lade;
+}
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.6, floorLen), floorMat);
 floor.rotation.x = -Math.PI / 2;
-if (WEICH) { randLicht(ceiling.material, 'decke'); randLicht(floor.material, 'boden'); }
+// Mit gebackenem Licht bleibt der Schein an Wand und Decke als Stilmittel, den Boden übernimmt das Backen.
+if (WEICH) randLicht(ceiling.material, 'decke');
+if (WEICH && !GEBACKEN) randLicht(floor.material, 'boden');
 floor.position.set(0, 0, floorZ);
 building.add(floor);
 
@@ -1273,8 +1306,10 @@ function lichtinsel(x, z, breite, tiefe, op = 0.5) {
   lichtMats.push(m.material);
   building.add(m);
 }
-layout.forEach(item => lichtinsel(item.seite * (HALL.halfW - 1.5), item.z, spanOf(item.ex) + 1.4, 4.2));
-lichtinsel(0, HALL.zEnd + 2.2, 5, 9, 0.6);
+if (!GEBACKEN) {
+  layout.forEach(item => lichtinsel(item.seite * (HALL.halfW - 1.5), item.z, spanOf(item.ex) + 1.4, 4.2));
+  lichtinsel(0, HALL.zEnd + 2.2, 5, 9, 0.6);
+}
 
 // Dezente Deckenstrahler; ihre Glühflächen gehen in der Auftakt-Montage an.
 const stripMeshes = [];
@@ -1348,6 +1383,7 @@ schwellen.forEach(s => {
   });
   const sturzMat = matWand.clone();
   sturzMat.map = null;
+  sturzMat.userData.lichtKlon = true;
   teil(TOR_B * 2, HALL.height - TOR_H, 0.4, sturzMat, 0, TOR_H + (HALL.height - TOR_H) / 2, 0);
   // Messingrahmen um die Öffnung, auf beiden Seiten
   [-1, 1].forEach(seite => {
@@ -3447,6 +3483,151 @@ ebeneBauen(-(HALL.halfWWide - 0.21), HALL.zEnd + 5.6, Math.PI / 2);
 // Das ungebaute Ende: Tür in der Stirnwand, lose Splitter dahinter
 endeBauen();
 
+// ------------------------------------------------ Spiegelung im Boden
+// Der Raum wird ein zweites Mal gezeichnet, gespiegelt am Boden und in kleiner Auflösung.
+// Der Boden mischt dieses Bild nach Blickwinkel (Fresnel) und Rauheit unscharf ein.
+// Die Auflösung folgt den Qualitätsstufen, auf der sparsamsten ist die Spiegelung aus.
+const SPIEGEL = BODEN !== 'alt' && new URLSearchParams(location.search).get('spiegel') !== '0';
+const SPIEGEL_STAERKE = parseFloat(new URLSearchParams(location.search).get('glanz')) || 1;
+const spiegel = {
+  an: SPIEGEL, skala: 0.5, jedes: 1, rt: null, cam: new THREE.PerspectiveCamera(),
+  matrix: { value: new THREE.Matrix4() }, tex: { value: null }, staerke: { value: 0 }, texel: { value: new THREE.Vector2(1, 1) }
+};
+if (SPIEGEL) {
+  spiegel.rt = new THREE.WebGLRenderTarget(2, 2, {
+    type: THREE.HalfFloatType, samples: 0, generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter
+  });
+  spiegel.tex.value = spiegel.rt.texture;
+}
+// Böden, die spiegeln können. Es spiegelt immer nur der, auf dem man gerade steht.
+const spiegelBoeden = [];
+function spiegelMaterial(boden) {
+  if (!SPIEGEL) return;
+  spiegelBoeden.push(boden);
+  const mat = boden.material;
+  const vorher = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (vorher && vorher !== THREE.Material.prototype.onBeforeCompile) vorher.call(mat, sh, r);
+    sh.uniforms.uSpiegelMatrix = spiegel.matrix;
+    sh.uniforms.uSpiegel = spiegel.tex;
+    sh.uniforms.uSpiegelStaerke = spiegel.staerke;
+    sh.uniforms.uSpiegelTexel = spiegel.texel;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 uSpiegelMatrix;\nvarying vec4 vSpiegelUv;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSpiegelUv = uSpiegelMatrix * (modelMatrix * vec4(transformed, 1.0));');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uSpiegel;\nuniform float uSpiegelStaerke;\nuniform vec2 uSpiegelTexel;\nvarying vec4 vSpiegelUv;')
+      .replace('#include <opaque_fragment>', [
+        'if (uSpiegelStaerke > 0.0) {',
+        '  vec2 suv = vSpiegelUv.xy / vSpiegelUv.w + (normal.xy - nonPerturbedNormal.xy) * 0.05;',
+        '  float rauh = clamp(roughnessFactor + 0.08, 0.0, 1.0);',
+        '  float lod = rauh * 8.0;',
+        '  vec2 d = uSpiegelTexel * exp2(lod) * 0.7;',
+        '  vec3 spi = textureLod(uSpiegel, suv, lod).rgb * 2.0',
+        '    + textureLod(uSpiegel, suv + vec2(d.x, d.y), lod).rgb + textureLod(uSpiegel, suv + vec2(-d.x, d.y), lod).rgb',
+        '    + textureLod(uSpiegel, suv + vec2(d.x, -d.y), lod).rgb + textureLod(uSpiegel, suv + vec2(-d.x, -d.y), lod).rgb;',
+        '  spi /= 6.0;',
+        '  float cosT = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);',
+        '  float fres = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);',
+        '  float rand = smoothstep(0.0, 0.05, suv.x) * smoothstep(1.0, 0.95, suv.x) * smoothstep(0.0, 0.05, suv.y) * smoothstep(1.0, 0.95, suv.y);',
+        '  float w = clamp(fres * (1.0 - rauh) * (1.0 - rauh) * uSpiegelStaerke * rand, 0.0, 1.0);',
+        '  outgoingLight = mix(outgoingLight, spi, w);',
+        '}',
+        '#include <opaque_fragment>'].join('\n'));
+  };
+  const schluessel = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = () => 'spiegel-' + schluessel.call(mat);
+  mat.needsUpdate = true;
+}
+spiegelMaterial(floor);
+const spiegelHilfe = {
+  ebene: new THREE.Plane(), n: new THREE.Vector3(0, 1, 0), bodenPos: new THREE.Vector3(), camPos: new THREE.Vector3(),
+  blick: new THREE.Vector3(), ziel: new THREE.Vector3(), rot: new THREE.Matrix4(), clip: new THREE.Vector4(), q: new THREE.Vector4(),
+  bias: new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1), groesse: new THREE.Vector2()
+};
+function spiegelGroesse() {
+  if (!SPIEGEL) return;
+  spiegel.an = spiegel.skala > 0;
+  renderer.getDrawingBufferSize(spiegelHilfe.groesse);
+  const w = Math.max(2, Math.round(spiegelHilfe.groesse.x * Math.max(spiegel.skala, 0.1)));
+  const h = Math.max(2, Math.round(spiegelHilfe.groesse.y * Math.max(spiegel.skala, 0.1)));
+  spiegel.rt.setSize(w, h);
+  spiegel.texel.value.set(1 / w, 1 / h);
+}
+// Fernes spiegelt nicht mit: Was mehr als 30 Meter weg ist, verschwindet im Spiegelbild ohnehin im Dunst.
+// Die schräge Nahebene verzerrt die Fernebene der Spiegelkamera, deshalb wird hier selbst aussortiert.
+// Die Liste wird alle paar Sekunden neu erstellt, die Entfernung jedes Bild neu geprüft.
+let spiegelTeile = [], spiegelTeileBild = -1;
+const spiegelKugel = new THREE.Sphere();
+function spiegelTeileSammeln() {
+  spiegelTeile = [];
+  scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    if (!(o.isMesh || o.isLine || o.isPoints) || !o.geometry || spiegelBoeden.includes(o) || o.frustumCulled === false) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    spiegelKugel.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+    if (spiegelKugel.center.y < -100) return;   // der zwölfte Raum liegt tief unten
+    spiegelTeile.push({ o, c: spiegelKugel.center.clone(), r: spiegelKugel.radius });
+  });
+}
+window.__spiegelInfo = () => ({ teile: spiegelTeile.length, bild: spiegelTeileBild, unlocked, an: spiegel.an, skala: spiegel.skala, jedes: spiegel.jedes });
+const sichtbarKette = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+function spiegelZeichnen() {
+  if (!SPIEGEL) return;
+  spiegel.staerke.value = spiegel.an ? SPIEGEL_STAERKE * putzUni.uLicht.value : 0;
+  if (!spiegel.an || spiegel.staerke.value <= 0.001) return;
+  // Auf schwächeren Stufen nur jedes zweite Bild neu spiegeln; dazwischen gilt das letzte Spiegelbild
+  if (spiegel.jedes > 1 && frameNo % spiegel.jedes !== 0) return;
+  const H2 = spiegelHilfe, cam = spiegel.cam;
+  camera.updateMatrixWorld();
+  H2.camPos.setFromMatrixPosition(camera.matrixWorld);
+  // Der Boden direkt unter der Kamera
+  let boden = null;
+  for (const b of spiegelBoeden) {
+    b.updateWorldMatrix(true, false);
+    const dy = H2.camPos.y - b.matrixWorld.elements[13];
+    if (dy > 0.01 && dy < 8 && sichtbarKette(b)) { boden = b; break; }
+  }
+  if (!boden) return;
+  H2.bodenPos.setFromMatrixPosition(boden.matrixWorld);
+  // Kamera am Boden spiegeln
+  cam.position.set(H2.camPos.x, 2 * H2.bodenPos.y - H2.camPos.y, H2.camPos.z);
+  H2.rot.extractRotation(camera.matrixWorld);
+  H2.blick.set(0, 0, -1).applyMatrix4(H2.rot);
+  H2.ziel.copy(H2.camPos).add(H2.blick);
+  H2.ziel.y = 2 * H2.bodenPos.y - H2.ziel.y;
+  cam.up.set(0, 1, 0).applyMatrix4(H2.rot);
+  cam.up.y = -cam.up.y;
+  cam.lookAt(H2.ziel);
+  // Nur die nächsten 35 Meter: Was weiter weg ist, verschwindet im Spiegelbild ohnehin im Dunst
+  cam.fov = camera.fov; cam.aspect = camera.aspect; cam.near = camera.near; cam.far = Math.min(camera.far, 35);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  spiegel.matrix.value.copy(H2.bias).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  // Schräge Nahebene: Alles unter dem Boden wird abgeschnitten (Lengyel)
+  H2.ebene.setFromNormalAndCoplanarPoint(H2.n, H2.bodenPos).applyMatrix4(cam.matrixWorldInverse);
+  H2.clip.set(H2.ebene.normal.x, H2.ebene.normal.y, H2.ebene.normal.z, H2.ebene.constant);
+  const pm = cam.projectionMatrix.elements;
+  H2.q.set((Math.sign(H2.clip.x) + pm[8]) / pm[0], (Math.sign(H2.clip.y) + pm[9]) / pm[5], -1, (1 + pm[10]) / pm[14]);
+  H2.clip.multiplyScalar(2 / H2.clip.dot(H2.q));
+  pm[2] = H2.clip.x; pm[6] = H2.clip.y; pm[10] = H2.clip.z + 1; pm[14] = H2.clip.w;
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  // Erst im freien Rundgang sammeln: Während des Aufbaus wachsen die Wände noch aus dem Boden
+  if (boden === floor && unlocked && (spiegelTeileBild < 0 || frameNo - spiegelTeileBild > 600)) { spiegelTeileSammeln(); spiegelTeileBild = frameNo; }
+  const klein = [];
+  if (boden === floor && unlocked) for (const t of spiegelTeile) if (t.o.visible && t.c.distanceTo(H2.camPos) - t.r > 30) klein.push(t.o);
+  for (const o of klein) o.visible = false;
+  boden.visible = false;
+  const vorherZiel = renderer.getRenderTarget();
+  renderer.setRenderTarget(spiegel.rt);
+  renderer.clear();
+  renderer.render(scene, cam);
+  renderer.setRenderTarget(vorherZiel);
+  boden.visible = true;
+  for (const o of klein) o.visible = true;
+}
+
 // ------------------------------------------------------------ Postprocessing
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, rt);
@@ -3454,6 +3635,11 @@ composer.addPass(new RenderPass(scene, camera));
 // Bloom dezent: die Exponate sind der Star, nicht die Engine.
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.4, 0.97);
 composer.addPass(bloom);
+// Kantenglättung als Nachbearbeitung, nur wenn die Grafik keine echte Kantenglättung schafft.
+// Kostet auf schwacher Grafik deutlich weniger als vierfaches Abtasten.
+const smaa = new SMAAPass();
+smaa.enabled = false;
+composer.addPass(smaa);
 composer.addPass(new OutputPass());
 
 function syncSizes() {
@@ -3462,6 +3648,7 @@ function syncSizes() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   bloom.setSize(Math.ceil(window.innerWidth * curPR / 2), Math.ceil(window.innerHeight * curPR / 2));
+  spiegelGroesse();
 }
 syncSizes();
 
@@ -3533,6 +3720,164 @@ if (WEICH) {
     g.add(nische);
   }
 }
+
+
+// ------------------------------------------------------- Gebackenes Licht
+// Wände, Boden, Decke, Sockel und Laibungen bekommen eine zweite UV-Lage (uv1) in einem
+// gemeinsamen Atlas. Die Packung ist deterministisch: Hier im Browser und beim Backen in
+// Blender entsteht dieselbe Lage. Nur Flächen, die in den Gang zeigen, bekommen Platz.
+const LICHT_ATLAS = 2048, LICHT_PAD = 3;
+const lichtMeshes = [], lichtMatSet = new Set();
+let lichtAtlasInfo = null;
+{
+  const mats = new Set([matWand, matSockel, matLaibung, floor.material, ceiling.material]);
+  // Der Aufbau staucht die Wände am Anfang flach; für die Lage zählt die volle Höhe
+  const hoehen = aufbauTeile.map(g => g.scale.y);
+  aufbauTeile.forEach(g => { g.scale.y = 1; });
+  building.traverse(o => o.updateMatrix());
+  building.updateMatrixWorld(true);
+  building.traverse(o => {
+    if (!o.isMesh || !o.geometry || !o.material) return;
+    if (mats.has(o.material) || o.material.userData.lichtKlon) { lichtMeshes.push(o); lichtMatSet.add(o.material); }
+  });
+  const innen = p => p.y > 0.02 && p.y < HALL.height - 0.02 && p.z < HALL.zStart - 0.02 && p.z > HALL.zEnd + 0.02 && Math.abs(p.x) < halfWAt(p.z) - 0.02;
+  const nm = new THREE.Matrix3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Vector3();
+  // Flächen sammeln: je Gruppe (Box: sechs Seiten, Ebene: eine)
+  const flaechen = [];
+  lichtMeshes.forEach((o, mi) => {
+    const g = o.geometry, pos = g.attributes.position, idx = g.index;
+    const gruppen = g.groups.length ? g.groups : [{ start: 0, count: idx.count }];
+    const pr = g.parameters || {};
+    gruppen.forEach((gr, gi) => {
+      const i0 = idx.getX(gr.start), i1 = idx.getX(gr.start + 1), i2 = idx.getX(gr.start + 2);
+      a.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
+      n.subVectors(c, b).cross(m.subVectors(a, b)).normalize();
+      // Mitte der Fläche über alle Ecken der Gruppe
+      const verts = new Set();
+      for (let k = gr.start; k < gr.start + gr.count; k++) verts.add(idx.getX(k));
+      m.set(0, 0, 0);
+      verts.forEach(v => m.add(a.fromBufferAttribute(pos, v).applyMatrix4(o.matrixWorld)));
+      m.divideScalar(verts.size);
+      const drin = innen(m.clone().addScaledVector(n, 0.05));
+      // Größe in Metern: u und v der Box-Seite
+      let su, sv;
+      if (g.type === 'BoxGeometry') {
+        const W = pr.width, H = pr.height, D = pr.depth;
+        su = gi < 2 ? D : W; sv = gi < 2 ? H : gi < 4 ? D : H;
+      } else { su = pr.width; sv = pr.height; }
+      flaechen.push({ mi, gi, gr, verts: [...verts], su, sv, drin, boden: n.y > 0.9, decke: n.y < -0.9 });
+    });
+  });
+  // Texel je Meter: Wände feiner, Boden und Decke gröber. Passt es nicht, wird alles kleiner.
+  const packe = dichte => {
+    const rects = flaechen.filter(f => f.drin).map(f => {
+      const d = dichte * (f.boden || f.decke ? 0.6 : 1);
+      return { f, w: Math.max(4, Math.ceil(f.su * d)) + 2 * LICHT_PAD, h: Math.max(4, Math.ceil(f.sv * d)) + 2 * LICHT_PAD };
+    });
+    const sortiert = rects.map((r, i) => ({ r, i })).sort((p, q) => (q.r.h - p.r.h) || (p.i - q.i)).map(x => x.r);
+    let x = 0, y = 8, zeile = 0;   // unten links bleibt ein Feld für alles, was nicht in den Gang zeigt
+    for (const r of sortiert) {
+      if (x + r.w > LICHT_ATLAS) { x = 0; y += zeile; zeile = 0; }
+      r.x = x; r.y = y; x += r.w; zeile = Math.max(zeile, r.h);
+    }
+    return { rects, voll: y + zeile <= LICHT_ATLAS };
+  };
+  let dichte = 40, pack = packe(dichte);
+  while (!pack.voll && dichte > 4) { dichte *= 0.93; pack = packe(dichte); }
+  // uv1 schreiben: aus der vorhandenen UV der Fläche (0..1) in ihr Rechteck im Atlas
+  const S = LICHT_ATLAS;
+  lichtMeshes.forEach(o => {
+    const g = o.geometry;
+    if (!g.attributes.uv1) g.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2).fill(4 / S), 2));
+  });
+  for (const r of pack.rects) {
+    const o = lichtMeshes[r.f.mi], uv = o.geometry.attributes.uv, uv1 = o.geometry.attributes.uv1;
+    const u0 = (r.x + LICHT_PAD) / S, v0 = (r.y + LICHT_PAD) / S, du = (r.w - 2 * LICHT_PAD) / S, dv = (r.h - 2 * LICHT_PAD) / S;
+    for (const v of r.f.verts) uv1.setXY(v, u0 + uv.getX(v) * du, v0 + uv.getY(v) * dv);
+  }
+  lichtMeshes.forEach(o => { o.geometry.attributes.uv1.needsUpdate = true; });
+  aufbauTeile.forEach((g, i) => { g.scale.y = hoehen[i]; });
+  building.traverse(o => o.updateMatrix());
+  building.updateMatrixWorld(true);
+  lichtAtlasInfo = { dichte: +dichte.toFixed(2), flaechen: pack.rects.length, belegt: Math.round(pack.rects.reduce((s2, r) => s2 + r.w * r.h, 0) / (S * S) * 100) + ' %' };
+}
+// Das gebackene Licht ersetzt auf diesen Flächen fast das ganze Raumlicht. Ein kleiner Rest
+// vom Himmelslicht bleibt, damit dunkle Ecken nicht schwarz werden.
+const params = new URLSearchParams(location.search);
+const LICHT_STAERKE = Math.PI * (parseFloat(params.get('hell')) || 2.4);
+const HEMI_REST = { value: parseFloat(params.get('rest')) || 0.2 };
+if (GEBACKEN) {
+  const tex = new THREE.TextureLoader().load('licht/gang.webp?v=2');
+  tex.channel = 1;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  lichtMatSet.forEach(mat => {
+    mat.lightMap = tex;
+    mat.lightMapIntensity = 0;
+    const vorher = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      if (vorher && vorher !== THREE.Material.prototype.onBeforeCompile) vorher.call(mat, sh, r);
+      sh.uniforms.uHemiRest = HEMI_REST;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uHemiRest;')
+        .replace('#include <lights_fragment_maps>', 'irradiance *= uHemiRest;\n#include <lights_fragment_maps>');
+    };
+    const schluessel = mat.customProgramCacheKey;
+    mat.customProgramCacheKey = () => 'gebacken-' + schluessel.call(mat);
+    mat.needsUpdate = true;
+  });
+}
+
+// Für das Backen: Dreiecke mit Weltkoordinaten und uv1, dazu Hindernisse und Lichtplätze.
+window.__lichtExport = () => {
+  const art = mat => mat === floor.material ? 'boden' : mat === ceiling.material ? 'decke' : mat === matSockel ? 'sockel' : mat === matLaibung ? 'laibung' : 'wand';
+  const tris = [], p = new THREE.Vector3();
+  const hoehen = aufbauTeile.map(g => g.scale.y);
+  aufbauTeile.forEach(g => { g.scale.y = 1; });
+  building.traverse(o => o.updateMatrix());
+  building.updateMatrixWorld(true);
+  lichtMeshes.forEach(o => {
+    const g = o.geometry, pos = g.attributes.position, uv1 = g.attributes.uv1, idx = g.index;
+    const gruppen = g.groups.length ? g.groups : [{ start: 0, count: idx.count }];
+    for (const gr of gruppen) {
+      for (let k = gr.start; k < gr.start + gr.count; k += 3) {
+        const t = [];
+        let tot = true;
+        for (let j = 0; j < 3; j++) {
+          const v = idx.getX(k + j);
+          p.fromBufferAttribute(pos, v).applyMatrix4(o.matrixWorld);
+          const u = uv1.getX(v), w = uv1.getY(v);
+          if (u > 8 / LICHT_ATLAS || w > 8 / LICHT_ATLAS) tot = false;
+          t.push(+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4), +u.toFixed(6), +w.toFixed(6));
+        }
+        if (!tot) tris.push({ a: art(o.material), t });
+      }
+    }
+  });
+  aufbauTeile.forEach((g, i) => { g.scale.y = hoehen[i]; });
+  building.updateMatrixWorld(true);
+  // Hindernisse: Rahmen, Bilder und Schilder der Stücke als Kisten
+  const kisten = [], bx = new THREE.Box3();
+  for (const st of stations) {
+    if (!st.group) continue;
+    st.group.traverse(o => o.updateMatrix());
+    st.group.updateWorldMatrix(true, true);
+    st.group.traverse(o => {
+      if (!o.isMesh || !o.geometry || o.isInstancedMesh) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      bx.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      const s = bx.getSize(p);
+      if (s.x * s.y * s.z > 60 || (s.x < 0.004 && s.z < 0.004)) return;
+      kisten.push([bx.min.x, bx.min.y, bx.min.z, bx.max.x, bx.max.y, bx.max.z].map(v => +v.toFixed(3)));
+    });
+  }
+  const stuecke = layout.map(it => ({ x: it.seite * (HALL.halfW - 0.15), z: it.z, seite: it.seite, span: spanOf(it.ex) }));
+  return { atlas: LICHT_ATLAS, info: lichtAtlasInfo, hall: HALL, schwellen: schwellen.map(s2 => s2.z), lampen: LAMPEN_Z, stuecke, tris, kisten };
+};
 
 // ------------------------------------------------------------------ Auftakt
 // Kurz und ruhig: Licht geht an, der Zeitstrahl zeichnet sich von 2022 nach
@@ -3739,9 +4084,10 @@ if (TEXTSTART) {
   los.id = 'los';
   los.style.cssText = 'position:fixed;inset:0;z-index:25;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(22,18,12,.72);cursor:pointer;color:#F1EEE7;font-size:clamp(1.1rem,2.2vw,1.3rem);line-height:1.55;';
   const z1 = document.createElement('p'); z1.style.cssText = 'margin:0;max-width:46ch;';
-  z1.textContent = 'Die Werkstatt ist interaktiv. Die Stücke lassen sich öffnen, abspielen und ausprobieren.';
-  const z2 = document.createElement('p'); z2.style.cssText = 'margin:0;max-width:60ch;color:#cdc4b2;font-size:15px;line-height:1.7;';
-  z2.innerHTML = 'Gehen und drehen mit den Pfeiltasten.<br>Umschauen mit Maus oder Touchpad.<br>Klick oder Enter öffnet ein Stück, Esc gibt die Maus frei.';
+  z1.textContent = 'Die Werkstatt ist interaktiv. Die Stücke lassen sich öffnen, abspielen und ausprobieren. Manche öffnen sich in einem neuen Fenster.';
+  const z2 = document.createElement('p'); z2.style.cssText = 'margin:0;max-width:60ch;color:#b3a993;font-size:17px;line-height:1.75;';
+  z2.innerHTML = 'Gehen mit den <span class="hl">Pfeiltasten</span> oder <span class="hl">WASD</span>.<br>Umschauen mit der <span class="hl">Maus</span> oder dem Touchpad.<br>Ein Stück <span class="hl">anklicken</span>, um es zu öffnen. <span class="hl">Esc</span> gibt die Maus frei.';
+  { const st = document.createElement('style'); st.textContent = '#los .hl { color:#FFF4DE; text-shadow:0 0 12px rgba(240,207,142,.55); }'; document.head.appendChild(st); }
   const z3 = document.createElement('p'); z3.style.cssText = 'margin:14px 0 0;font-weight:700;';
   z3.textContent = 'Klick, um loszugehen';
   // ===================================================== Das zwölfte Stück
@@ -4319,8 +4665,34 @@ if (TEXTSTART) {
         ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * (R_MITTE + 0.3) * pxm, cy + Math.cos(a) * (R_MITTE + 0.3) * pxm); ctx.lineTo(cx + Math.sin(a) * (R_WAND - 0.4) * pxm, cy + Math.cos(a) * (R_WAND - 0.4) * pxm); ctx.stroke();
       }
     }, 1024, 1024);
-    const boden = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 96), new THREE.MeshBasicMaterial({ map: bodenTex, fog: false }));
+    let boden;
+    if (bodenLade) {
+      // Dasselbe Parkett wie im Gang, mit Spiegelung. Das Licht liegt als weicher Verlauf darauf:
+      // hell in der Mitte unter dem Licht, dunkler nach außen, an der Wand ein warmer Schein von oben.
+      const lichtTex = canvasTexture((ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+        g.addColorStop(0, '#fff0dc'); g.addColorStop(0.18, '#d6c0a2'); g.addColorStop(0.45, '#6c5e4e');
+        g.addColorStop(0.8, '#463d33'); g.addColorStop(0.94, '#76604a'); g.addColorStop(1, '#8a6c52');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      }, 512, 512);
+      lichtTex.colorSpace = THREE.SRGBColorSpace;
+      const d = R_WAND * 2, arm = bodenLade('arm', false, d, d);
+      boden = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 96), new THREE.MeshStandardMaterial({
+        map: bodenLade('farbe', true, d, d), normalMap: bodenLade('relief', false, d, d), roughnessMap: arm, aoMap: arm, aoMapIntensity: 0.9,
+        color: floor.material.color.clone(), roughness: 1, metalness: 0, lightMap: lichtTex, lightMapIntensity: Math.PI * 1.1, fog: false
+      }));
+      boden.material.onBeforeCompile = sh => {
+        sh.uniforms.uHemiRest = HEMI_REST;
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform float uHemiRest;')
+          .replace('#include <lights_fragment_maps>', 'irradiance *= uHemiRest;\n#include <lights_fragment_maps>');
+      };
+      boden.material.customProgramCacheKey = () => 'raumboden';
+    } else {
+      boden = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 96), new THREE.MeshBasicMaterial({ map: bodenTex, fog: false }));
+    }
     boden.rotation.x = -Math.PI / 2; raumGruppe.add(boden);
+    if (bodenLade) spiegelMaterial(boden);
 
     const deckeTex = canvasTexture((ctx, w, h) => {
       const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -5162,7 +5534,7 @@ if (TEXTSTART) {
     los.append(z1, z2, z3, reihe);
   } else if (HOLEN) {
     if (window.__handy) {
-      z2.innerHTML = 'Wischen zum Umschauen.<br>Tippen auf den Boden geht dorthin.<br>Tippen auf ein Stück öffnet es.';
+      z2.innerHTML = '<span class="hl">Wischen</span> zum Umschauen.<br><span class="hl">Tippen</span> auf den Boden geht dorthin.<br><span class="hl">Tippen</span> auf ein Stück öffnet es.';
       z3.textContent = 'Tippen, um loszugehen';
       document.getElementById('hint').textContent = 'Wischen: umschauen · Tippen: gehen, öffnen';
       document.getElementById('hint').style.bottom = '84px';
@@ -5353,12 +5725,14 @@ renderer.info.autoReset = false;
 // Ziel-Pixel-Ratio aus aktueller DPR und Anpassungsstufe berechnen
 // Qualitätsstufen von voll (0) bis sparsam. Es geht nur abwärts, nie wieder hoch.
 // pr: Pixel je Bildpunkt, aa: Kantenglättung, bloom: Lichtschein.
+// Die Spiegelung im Boden wird zuerst gröber und geht dann aus, erst danach Kantenglättung und Lichtschein.
 const STUFEN = [
-  { pr: 1.5, aa: 4, bloom: true },
-  { pr: 1.25, aa: 4, bloom: true },
-  { pr: 1.0, aa: 2, bloom: true },
-  { pr: 1.0, aa: 0, bloom: true },
-  { pr: 1.0, aa: 0, bloom: false }
+  { pr: 1.5, aa: 4, bloom: true, spiegel: 0.5, jedes: 1 },
+  { pr: 1.25, aa: 4, bloom: true, spiegel: 0.4, jedes: 1 },
+  { pr: 1.0, aa: 2, bloom: true, spiegel: 0.33, jedes: 2 },
+  { pr: 1.0, aa: 2, bloom: true, spiegel: 0 },
+  { pr: 1.0, aa: 0, bloom: true, spiegel: 0 },
+  { pr: 1.0, aa: 0, bloom: false, spiegel: 0 }
 ];
 // Unter Pixelverhältnis 1 wird jede Schrift unscharf. Lieber ein paar Bilder weniger pro Sekunde.
 let gpuName = '';
@@ -5370,10 +5744,14 @@ try {
 function prFor() {
   return Math.min(window.devicePixelRatio || 1, STUFEN[adaptStep].pr);
 }
+const keinSmaa = new URLSearchParams(location.search).get('smaa') === '0';
 function stufeSetzen(n, merken) {
   adaptStep = Math.max(0, Math.min(STUFEN.length - 1, n));
   const st = STUFEN[adaptStep];
   bloom.enabled = st.bloom;
+  smaa.enabled = st.aa === 0 && !keinSmaa;
+  spiegel.skala = st.spiegel;
+  spiegel.jedes = st.jedes || 1;
   [composer.renderTarget1, composer.renderTarget2].forEach(r => {
     if (r.samples !== st.aa) { r.samples = st.aa; r.dispose(); }
   });
@@ -5388,7 +5766,7 @@ function stufeSetzen(n, merken) {
   let start = 0;
   if (/intel|swiftshader|llvmpipe|basic render/i.test(gpuName) && !/arc/i.test(gpuName)) start = 2;
   // Ältere eingebaute Intel-Grafik ("HD Graphics", nicht UHD, Iris oder Arc): gleich ohne Kantenglättung und Schimmer
-  if (/intel.r. hd graphics/i.test(gpuName)) start = 4;
+  if (/intel.r. hd graphics/i.test(gpuName)) start = STUFEN.length - 1;
   try {
     const alt = parseInt(localStorage.getItem('werkstatt-stufe'), 10);
     if (alt >= 0) start = Math.max(start, Math.min(alt, STUFEN.length - 1) - 1);
@@ -5526,7 +5904,8 @@ function tick() {
   }
 
   putzUni.uLicht.value = hemi.intensity / HEMI_MAX;
-  if (!kinoStill) composer.render();
+  if (GEBACKEN) lichtMatSet.forEach(mat => { mat.lightMapIntensity = LICHT_STAERKE * putzUni.uLicht.value; });
+  if (!kinoStill) { spiegelZeichnen(); composer.render(); }
 }
 tick();
 
@@ -5634,9 +6013,9 @@ window.__shot = function (opts = {}) {
 };
 window.__bench = function (frames = 60) {
   const gl = renderer.getContext();
-  composer.render(); gl.finish();
+  spiegelZeichnen(); composer.render(); gl.finish();
   const t0 = performance.now();
-  for (let i = 0; i < frames; i++) composer.render();
+  for (let i = 0; i < frames; i++) { spiegelZeichnen(); composer.render(); }
   gl.finish();
   return { msPerFrame: +((performance.now() - t0) / frames).toFixed(2), frames };
 };
