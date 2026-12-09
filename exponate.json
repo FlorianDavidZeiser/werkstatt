@@ -213,7 +213,8 @@
           "label": "Code ansehen"
         }
       ],
-      "dauer_tafel": "so lange du willst"
+      "dauer_tafel": "so lange du willst",
+      "nur_rechner": true
     },
     {
       "id": "future-city-walk",

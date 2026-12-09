@@ -14,7 +14,7 @@
     --surface: #FBF9F4;
     --ink: #1D1A15;
     --soft: #6B655B;
-    --accent: #13705C;
+    --accent: #8A6A2F;
     --line: #E0DACD;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -80,7 +80,7 @@
   #gate p { max-width: 36em; line-height: 1.7; color: var(--soft); font-size: 16px; margin-top: 16px; }
   #gate a { color: var(--accent); font-weight: 600; text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
 
-  #code { position: fixed; inset: 0; z-index: 6; margin: 0; padding: 30px 38px; display: none; pointer-events: none; overflow: hidden; column-count: 2; column-gap: 46px; font: 700 clamp(12px, 1.12vw, 17px)/1.55 "IBM Plex Mono", ui-monospace, monospace; color: #35F07C; white-space: pre; }
+  #code { position: fixed; inset: 0; z-index: 6; margin: 0; padding: 30px 38px; display: none; pointer-events: none; overflow: hidden; column-count: 2; column-gap: 46px; font: 700 clamp(12px, 1.12vw, 17px)/1.55 "IBM Plex Mono", ui-monospace, monospace; color: #F2C46D; white-space: pre; }
   #vig { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 50%, rgba(0,0,0,.42) 100%); }
   #fader { position: fixed; inset: 0; z-index: 20; background: #F1EEE7; opacity: 1; pointer-events: none; transition: opacity 1.6s ease; }
 
@@ -123,7 +123,7 @@
     z-index: 10; font-family: "IBM Plex Mono", ui-monospace, monospace;
     font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
     color: #f1eee7; background: rgba(22, 18, 12, .66);
-    border: 1px solid rgba(31, 163, 127, .4);
+    border: 1px solid rgba(180,154,98, .4);
     padding: 7px 14px; border-radius: 3px;
     opacity: 0; transition: opacity .18s ease; pointer-events: none; white-space: nowrap;
   }
@@ -145,6 +145,7 @@
   #resume span { font-family: inherit; font-size: clamp(1.1rem, 2.2vw, 1.3rem); letter-spacing: 0; text-indent: 0; text-transform: none; padding: 0; border: 0; border-radius: 0; color: #F1EEE7; }
   #resume a { font-family: inherit; font-size: .9rem; letter-spacing: 0; text-transform: none; border: 0; padding: 0; color: #cdc4b2; }
   #resume a:hover { text-decoration: underline; text-underline-offset: 5px; }
+  canvas { touch-action: none; }
 </style>
 <script>if(new URLSearchParams(location.search).get('start')!=='alt')document.documentElement.className+=' textstart';</script>
 <style>.textstart #start{display:none!important}</style>
@@ -186,7 +187,9 @@
   var fine = matchMedia('(pointer: fine)').matches;
   var hover = matchMedia('(hover: hover)').matches;
   var small = Math.min(screen.width || 10000, screen.height || 10000) < 600;
-  window.__useGate = (!fine && !hover) || small;
+  // Vorschau: Am Handy gibt es kein Tor mehr. Der Raum läuft mit Wischen und Tippen.
+  window.__handy = (!fine && !hover) || small;
+  window.__useGate = false;
   if (window.__useGate) {
     document.addEventListener('DOMContentLoaded', function () {
       document.getElementById('gate').style.display = 'flex';
@@ -665,10 +668,10 @@ const PAL = {
   holzDunkel: 0x6b4f35, lampe: 0x1d4a3e,
   warmLicht: 0xffdcb0,
   glowWarm: new THREE.Color(1.25, 1.08, 0.82),
-  glowGruen: new THREE.Color(0x13705c),
+  glowGruen: new THREE.Color(0x8a6a2f),
   // Canvas-Farben (Identitaet der Seite)
   cPaper: '#F4F1E9', cPaperDim: '#ECE7DB', cInk: '#1D1A15', cSoft: '#6B655B',
-  cAccent: '#13705C', cLine: '#DCD5C6'
+  cAccent: '#8A6A2F', cLine: '#DCD5C6'
 };
 const EYE = 1.7;
 
@@ -743,7 +746,7 @@ try {
   return;
 }
 // 1.6 statt 2.0: auf Galerieabstand nicht unterscheidbar, spart ~40% Füllrate.
-const PR_CAP = 1.6;
+const PR_CAP = window.__handy ? 1.0 : 1.6;
 const PR = Math.min(window.devicePixelRatio || 1, PR_CAP);
 let curPR = PR;
 renderer.setPixelRatio(PR);
@@ -933,7 +936,7 @@ function platzhalterBild(datei, optional) {
   return canvasTexture((ctx, w, h) => {
     ctx.fillStyle = PAL.cPaperDim;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(19,112,92,0.55)';
+    ctx.strokeStyle = 'rgba(138,106,47,0.55)';
     ctx.lineWidth = 3;
     ctx.setLineDash([16, 12]);
     ctx.strokeRect(24, 24, w - 48, h - 48);
@@ -968,7 +971,7 @@ function screenTexture(label, status, datei) {
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     if (status) {
       ctx.font = '700 30px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#2fbf9c';
+      ctx.fillStyle = '#D9B978';
       ctx.fillText(status.toUpperCase(), w / 2, h / 2 + 18);
     }
     if (datei) {
@@ -1021,7 +1024,7 @@ const haloTex = canvasTexture((ctx, w, h) => {
 const building = new THREE.Group();
 scene.add(building);
 // Ein Grün für Code, Gitter und Zeitstrahl: helles Terminalgrün.
-const CODEGRUEN = new THREE.Color(0x35f07c);
+const CODEGRUEN = new THREE.Color(0xf2c46d);
 
 function rng(a) {
   return function () {
@@ -1376,7 +1379,7 @@ if (schwellen.length) {
     ctx.fillRect(44, 410, 150, 4);
     ctx.font = '400 46px "IBM Plex Mono", monospace';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
-    ctx.fillStyle = '#A8B8AE';
+    ctx.fillStyle = '#C9BCA4';
     ctx.fillText('EINE AUSWAHL, 2022 BIS 2026', 44, 500);
     const name = (DATA.person && DATA.person.name) || '';
     if (name) ctx.fillText(name.toUpperCase(), 44, 572);
@@ -1517,6 +1520,13 @@ const ZIEL_A = new THREE.Vector3(0, 0, HALL.zStart - 13);
 const ZIEL_B = new THREE.Vector3(0, EYE, HALL.zStart - 40);
 const flugZiel = new THREE.Vector3();
 let flugFertig = false;
+const VORSCHAU_NEU = true;
+const _wahl = new URLSearchParams(location.search);
+const AUFBAU_TEMPO = _wahl.get('tempo') ? Math.max(0.5, Math.min(3, parseFloat(_wahl.get('tempo')) || 1)) : (VORSCHAU_NEU ? 1.32 : 1);
+const MITGEHEN = _wahl.get('mitgehen') ? _wahl.get('mitgehen') !== '0' : VORSCHAU_NEU;
+const maus = { x: 0, y: 0 }, mausGlatt = { x: 0, y: 0 }, achseOben = new THREE.Vector3(0, 1, 0);
+let zuletztEcht = performance.now();
+addEventListener('pointermove', e => { maus.x = e.clientX / innerWidth * 2 - 1; maus.y = e.clientY / innerHeight * 2 - 1; });
 function applyFlug(kAuf) {
   if (flugFertig) return;
   // Vor dem Aufbau steht man auf Augenhöhe im weißen Raum. Der Wechsel nach
@@ -1768,7 +1778,7 @@ function addChip(st, x, y, w, label, opts = {}) {
 // echte Zeit) und das Tor nach 2035 am Ende des Wegs.
 const sonderTicks = [];
 function stationenTick(dt) { for (const f of sonderTicks) f(dt); }
-const GRUEN = '#35F07C', NACHT = '#07110C';
+const GRUEN = '#F2C46D', NACHT = '#120D06';
 
 // ---------------------------------------------------------------- Schalter
 // Ein Klick, und der ganze Raum fällt in den Zustand der Montage zurück:
@@ -1828,7 +1838,7 @@ function wheelBauen() {
     ctx.globalAlpha = 1;
     ctx.fillStyle = NACHT;
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(53,240,124,0.35)'; ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(242,196,109,0.35)'; ctx.lineWidth = 3;
     ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
     ctx.textBaseline = 'alphabetic';
     ctx.font = '700 28px "IBM Plex Mono", monospace';
@@ -1864,7 +1874,7 @@ function wheelBauen() {
       const x0 = n.x - n.w / 2, y0 = n.y - bh / 2;
       ctx.globalAlpha = Math.min(1, a * 3);
       rr(ctx, x0, y0, n.w, bh, 10);
-      ctx.fillStyle = n.ring === 0 ? GRUEN : '#0C1D14';
+      ctx.fillStyle = n.ring === 0 ? GRUEN : '#1E1609';
       ctx.fill();
       ctx.lineWidth = 3;
       ctx.strokeStyle = GRUEN;
@@ -1873,7 +1883,7 @@ function wheelBauen() {
       ctx.setLineDash([]);
       const gesamt = lines.reduce((s2, l) => s2 + l.length, 0);
       let rest = Math.floor(gesamt * Math.max(0, (a - 0.25) / 0.75));
-      ctx.fillStyle = n.ring === 0 ? NACHT : '#D6F8E2';
+      ctx.fillStyle = n.ring === 0 ? NACHT : '#F8EBD2';
       lines.forEach((ln, i) => {
         const teil = ln.slice(0, Math.max(0, rest));
         rest -= ln.length;
@@ -1881,7 +1891,7 @@ function wheelBauen() {
         ctx.fillText(teil + cursor, x0 + 26, y0 + 28 + lh * (i + 0.72));
       });
       ctx.font = '400 23px "IBM Plex Mono", monospace';
-      ctx.fillStyle = 'rgba(53,240,124,0.7)';
+      ctx.fillStyle = 'rgba(242,196,109,0.7)';
       ctx.fillText(RING[n.ring], x0 + 4, y0 - 12);
     });
     ctx.globalAlpha = 1;
@@ -2056,14 +2066,14 @@ function torBauen(x, url) {
   const bw = 1.9, bh = 3.0;
   const tex = canvasTexture((ctx, w, h) => {
     const g = ctx.createLinearGradient(0, h, 0, 0);
-    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.55, '#E9FFF1'); g.addColorStop(1, '#9CF5BE');
+    g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.55, '#FFF6E6'); g.addColorStop(1, '#F2D29A');
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     ctx.font = '400 20px "IBM Plex Mono", monospace';
-    ctx.fillStyle = 'rgba(19,112,92,0.20)';
+    ctx.fillStyle = 'rgba(138,106,47,0.20)';
     for (let i = 0; i < 34; i++) ctx.fillText(codeAb(i * 7 + 3).slice(0, 44), 14, 30 + i * 28);
     // Was man hier tun kann, steht auf Augenhöhe im Tor
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#0E5D4C';
+    ctx.fillStyle = '#6B4F22';
     ctx.font = '700 40px "IBM Plex Mono", monospace';
     ctx.fillText('DURCHGEHEN', w / 2, 440);
     ctx.font = '400 23px "IBM Plex Mono", monospace';
@@ -2159,13 +2169,31 @@ const kinoPos = new THREE.Vector3();
 // Ein Film als Fläche im 3D-Raum ruckelt auf schwacher Grafik. Deshalb läuft er als
 // echtes Video des Browsers genau über dem Schirm: Die Kamera stellt sich gerade davor,
 // das Video liegt deckungsgleich auf dem Schirm, und der Raum dahinter steht still.
+let holFlug = null;        // Fahrt zu einem Stück, das der Raum geholt hat
+// Am Handy: Tippen auf den Boden geht dorthin, Blickrichtung bleibt
+function bodenTippen(ray) {
+  if (ray.direction.y > -0.02) return;
+  const t = (0 - ray.origin.y) / ray.direction.y;
+  const ziel = ray.origin.clone().addScaledVector(ray.direction, t);
+  const weg = ziel.clone().sub(camera.position); weg.y = 0;
+  if (weg.length() > 6) weg.setLength(6);
+  ziel.copy(camera.position).add(weg);
+  const hw = halfWAt(ziel.z) - 1.3;
+  ziel.x = THREE.MathUtils.clamp(ziel.x, -hw, hw);
+  ziel.z = THREE.MathUtils.clamp(ziel.z, HALL.zEnd + 0.8, HALL.zStart - 0.8);
+  ziel.y = EYE;
+  const weite = ziel.distanceTo(camera.position);
+  if (weite < 0.4) return;
+  window.__tippZiel = ziel.clone();
+  holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: ziel, zielQ: camera.quaternion.clone(), t: 0, dauer: 0.45 + weite / 4.5 };
+}
 let kinoFilm = null;      // { vs, phase, t, vonP, vonQ, zielP, zielQ, seit }
 let kinoStill = false;    // true: Der Raum wird gerade nicht neu gezeichnet
 let kinoZuletzt = 0;      // Zeitpunkt des letzten Endes, damit derselbe Klick nicht gleich wieder startet
 const kinoHinweis = document.createElement('div');
 kinoHinweis.id = 'kinohinweis';
 kinoHinweis.textContent = 'KLICK ODER LEERTASTE BEENDET DEN FILM';
-kinoHinweis.style.cssText = 'position:fixed;left:0;right:0;bottom:18px;z-index:31;text-align:center;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#8FA89A;opacity:0;transition:opacity .6s ease;pointer-events:none;';
+kinoHinweis.style.cssText = 'position:fixed;left:0;right:0;bottom:18px;z-index:31;text-align:center;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#A89C86;opacity:0;transition:opacity .6s ease;pointer-events:none;';
 document.body.appendChild(kinoHinweis);
 // Das Video sitzt in einem eigenen Rahmen, der alles außerhalb des Schirms abschneidet
 const kinoRahmen = document.createElement('div');
@@ -2336,7 +2364,7 @@ const aussen = { t: 0, p0: new THREE.Vector3(), q0: new THREE.Quaternion(), pos:
 const aussenBlick = new THREE.Vector3(), aussenQ = new THREE.Quaternion();
 const ebeneEl = document.createElement('div');
 ebeneEl.id = 'ebene';
-ebeneEl.style.cssText = 'position:fixed;left:22px;top:18px;z-index:12;font:700 13px/1.9 "IBM Plex Mono",monospace;letter-spacing:.14em;color:#35F07C;opacity:0;transition:opacity .8s ease;pointer-events:none;text-shadow:0 0 12px rgba(53,240,124,.5);';
+ebeneEl.style.cssText = 'position:fixed;left:22px;top:18px;z-index:12;font:700 13px/1.9 "IBM Plex Mono",monospace;letter-spacing:.14em;color:#F2C46D;opacity:0;transition:opacity .8s ease;pointer-events:none;text-shadow:0 0 12px rgba(242,196,109,.5);';
 ebeneEl.innerHTML = '<div>raum.verlassen()</div><div style="font-weight:400;opacity:.75">LEERTASTE: ZURÜCK IN DEN RAUM</div>';
 document.body.appendChild(ebeneEl);
 function aussenStart() {
@@ -2418,11 +2446,11 @@ function ebeneBauen(x, z, rotY) {
   const st = newStation({ titel: 'Raum verlassen' }, x, z, rotY);
   const tex = canvasTexture((ctx, w, h) => {
     ctx.fillStyle = NACHT; ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(53,240,124,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
+    ctx.strokeStyle = 'rgba(242,196,109,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, w - 3, h - 3);
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
     ctx.fillStyle = GRUEN; ctx.font = '700 40px "IBM Plex Mono", monospace';
     ctx.fillText('raum.verlassen()', 70, 110);
-    ctx.fillStyle = 'rgba(53,240,124,0.35)'; ctx.fillRect(70, 140, w - 140, 2);
+    ctx.fillStyle = 'rgba(242,196,109,0.35)'; ctx.fillRect(70, 140, w - 140, 2);
     // Grundriss von oben: Eingang links, letzter Raum rechts
     const L = HALL.zStart - HALL.zEnd, sx = (w - 200) / L, sy = sx * 2.4;
     const X = zz => 100 + (HALL.zStart - zz) * sx, Y = xx => 400 + xx * sy;
@@ -2458,12 +2486,12 @@ function promptTerminal(st, cfg, x, y, w, h) {
   const t = { phase: 0, zeit: 0, n: 0, blink: 0, an: true, dirty: false };
   function draw(ctx) {
     ctx.fillStyle = NACHT; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(53,240,124,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+    ctx.strokeStyle = 'rgba(242,196,109,0.55)'; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
     ctx.fillStyle = GRUEN; ctx.font = '700 34px "IBM Plex Mono", monospace';
     ctx.fillText('prompt.wiederholen()', 64, 110);
-    ctx.fillStyle = 'rgba(53,240,124,0.35)'; ctx.fillRect(64, 138, W - 128, 2);
-    ctx.fillStyle = '#E9F7EE'; ctx.font = '400 36px "IBM Plex Mono", monospace';
+    ctx.fillStyle = 'rgba(242,196,109,0.35)'; ctx.fillRect(64, 138, W - 128, 2);
+    ctx.fillStyle = '#F7EEDD'; ctx.font = '400 36px "IBM Plex Mono", monospace';
     const text = cfg.prompt.slice(0, t.n);
     const zeilen = wrapLines(ctx, '> ' + text, W - 150);
     zeilen.forEach((z, i) => ctx.fillText(z + (i === zeilen.length - 1 && t.an && t.phase < 2 ? '▮' : ''), 64, 236 + i * 54));
@@ -2519,16 +2547,16 @@ let ebeneFrei = false, terminalOffen = false, terminalFehler = 0, terminalHaken 
 const SCHLUESSEL = '1010';
 const termEl = document.createElement('div');
 termEl.id = 'terminal';
-termEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(3,8,5,.82);font-family:"IBM Plex Mono",monospace;color:#35F07C;';
-termEl.innerHTML = '<div style="width:min(560px,86vw);border:1px solid #35F07C;background:#07110C;padding:30px 32px 24px;box-shadow:0 0 44px rgba(53,240,124,.22)">'
+termEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(8,6,3,.82);font-family:"IBM Plex Mono",monospace;color:#F2C46D;';
+termEl.innerHTML = '<div style="width:min(560px,86vw);border:1px solid #F2C46D;background:#120D06;padding:30px 32px 24px;box-shadow:0 0 44px rgba(242,196,109,.22)">'
   + '<div style="font-weight:700;letter-spacing:.14em;font-size:15px">raum.verlassen()</div>'
   + '<div style="opacity:.5;margin:6px 0 20px;overflow:hidden;white-space:nowrap">────────────────────────────────────────────</div>'
-  + '<div style="color:#E9F7EE;font-size:16px;line-height:1.5;margin-bottom:20px">Welche Uhrzeit malten 2023 alle Bildmodelle?</div>'
+  + '<div style="color:#F7EEDD;font-size:16px;line-height:1.5;margin-bottom:20px">Welche Uhrzeit malten 2023 alle Bildmodelle?</div>'
   + '<label style="display:flex;align-items:center;gap:12px;font-size:15px">Schlüssel:'
   + '<input id="termKey" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="12" aria-label="Schlüssel" '
-  + 'style="flex:1;background:transparent;border:0;border-bottom:1px solid #35F07C;color:#35F07C;font:700 20px \'IBM Plex Mono\',monospace;letter-spacing:.2em;padding:4px 2px;outline:none"></label>'
+  + 'style="flex:1;background:transparent;border:0;border-bottom:1px solid #F2C46D;color:#F2C46D;font:700 20px \'IBM Plex Mono\',monospace;letter-spacing:.2em;padding:4px 2px;outline:none"></label>'
   + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:24px">'
-  + '<button id="termOk" type="button" style="background:transparent;border:1px solid #35F07C;color:#35F07C;font:700 14px \'IBM Plex Mono\',monospace;letter-spacing:.14em;padding:9px 16px;cursor:pointer">[ ENTER ]</button>'
+  + '<button id="termOk" type="button" style="background:transparent;border:1px solid #F2C46D;color:#F2C46D;font:700 14px \'IBM Plex Mono\',monospace;letter-spacing:.14em;padding:9px 16px;cursor:pointer">[ ENTER ]</button>'
   + '<span style="opacity:.55;font-size:12px;letter-spacing:.1em">ESC SCHLIESST</span></div>'
   + '<div id="termStatus" aria-live="polite" style="min-height:22px;margin-top:16px;font-size:14px"></div></div>';
 document.body.appendChild(termEl);
@@ -2546,7 +2574,7 @@ function terminalAuf() {
   paused = true;
   for (const k in keys) keys[k] = false;
   try { if (controls.isLocked) controls.unlock(); } catch (e) {}
-  termKey.value = ''; termStatus.textContent = ''; termStatus.style.color = '#35F07C';
+  termKey.value = ''; termStatus.textContent = ''; termStatus.style.color = '#F2C46D';
   termEl.style.display = 'grid';
   setTimeout(() => termKey.focus(), 60);
 }
@@ -2561,7 +2589,7 @@ function terminalPruefen(wert) {
   const v = String(wert == null ? termKey.value : wert).replace(/\D/g, '');
   if (v === SCHLUESSEL) {
     ebeneFrei = true;
-    termStatus.style.color = '#35F07C';
+    termStatus.style.color = '#F2C46D';
     termStatus.textContent = 'Zugang frei.';
     setTimeout(() => { terminalZu(true); aussenStart(); }, 650);
     return true;
@@ -2588,14 +2616,14 @@ addEventListener('keydown', e => { if (terminalOffen && e.key === 'Escape') term
 let promptOffen = false, promptFertig = null, promptTimer = null, promptBereit = false;
 const promptEl = document.createElement('div');
 promptEl.id = 'promptdialog';
-promptEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(3,8,5,.82);font-family:"IBM Plex Mono",monospace;color:#35F07C;';
-promptEl.innerHTML = '<div style="width:min(640px,88vw);border:1px solid #35F07C;background:#07110C;padding:30px 32px 24px;box-shadow:0 0 44px rgba(53,240,124,.22)">'
+promptEl.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;place-items:center;background:rgba(8,6,3,.82);font-family:"IBM Plex Mono",monospace;color:#F2C46D;';
+promptEl.innerHTML = '<div style="width:min(640px,88vw);border:1px solid #F2C46D;background:#120D06;padding:30px 32px 24px;box-shadow:0 0 44px rgba(242,196,109,.22)">'
   + '<div style="font-weight:700;letter-spacing:.14em;font-size:15px">prompt.wiederholen()</div>'
   + '<div style="opacity:.5;margin:6px 0 20px;overflow:hidden;white-space:nowrap">────────────────────────────────────────────────────</div>'
-  + '<div id="promptZeile" style="color:#E9F7EE;font-size:18px;line-height:1.5;min-height:54px"></div>'
+  + '<div id="promptZeile" style="color:#F7EEDD;font-size:18px;line-height:1.5;min-height:54px"></div>'
   + '<div id="promptStatus" style="min-height:24px;margin-top:8px;font-size:14px"></div>'
   + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:22px">'
-  + '<button id="promptOk" type="button" style="background:transparent;border:1px solid #35F07C;color:#35F07C;font:700 14px \'IBM Plex Mono\',monospace;letter-spacing:.14em;padding:9px 16px;cursor:pointer">[ ENTER ]</button>'
+  + '<button id="promptOk" type="button" style="background:transparent;border:1px solid #F2C46D;color:#F2C46D;font:700 14px \'IBM Plex Mono\',monospace;letter-spacing:.14em;padding:9px 16px;cursor:pointer">[ ENTER ]</button>'
   + '<span style="opacity:.55;font-size:12px;letter-spacing:.1em">ESC SCHLIESST</span></div></div>';
 document.body.appendChild(promptEl);
 const promptZeile = promptEl.querySelector('#promptZeile'), promptStatus = promptEl.querySelector('#promptStatus');
@@ -3006,7 +3034,7 @@ function endeBauen() {
       const tex = canvasTexture((ctx, w, h) => {
         ctx.clearRect(0, 0, w, h);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'rgba(53,240,124,0.8)'; ctx.shadowBlur = 26; ctx.fillStyle = '#8DFFB6';
+        ctx.shadowColor = 'rgba(242,196,109,0.8)'; ctx.shadowBlur = 26; ctx.fillStyle = '#FFE2A8';
         ctx.font = '700 190px "IBM Plex Mono", monospace';
         ctx.fillText(zeilen[0], w / 2, zeilen.length > 1 ? 130 : h / 2);
         if (zeilen.length > 1) { ctx.font = '400 92px "IBM Plex Mono", monospace'; ctx.shadowBlur = 14; ctx.fillText(zeilen[1], w / 2, 320); }
@@ -3106,7 +3134,7 @@ addEventListener('keydown', e => {
 const skipEl = document.createElement('div');
 skipEl.id = 'skiphinweis';
 skipEl.textContent = 'LEERTASTE ÜBERSPRINGT';
-skipEl.style.cssText = 'position:fixed;right:22px;bottom:18px;z-index:12;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#8FA89A;opacity:0;transition:opacity .6s ease;pointer-events:none;';
+skipEl.style.cssText = 'position:fixed;right:22px;bottom:18px;z-index:12;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#A89C86;opacity:0;transition:opacity .6s ease;pointer-events:none;';
 document.body.appendChild(skipEl);
 let skipAn = false;
 sonderTicks.push(() => {
@@ -3389,7 +3417,7 @@ if (aushaengeschild) {
   title.position.set(0, 2.6, 0.01);
   st.group.add(title);
   if (name) {
-    const n = schriftTexture(name.toUpperCase(), { font: '400 46px "IBM Plex Mono", monospace', ls: 12, h: 110, color: '#A8B8AE' });
+    const n = schriftTexture(name.toUpperCase(), { font: '400 46px "IBM Plex Mono", monospace', ls: 12, h: 110, color: '#C9BCA4' });
     const nw = Math.min(3.2, n.aspect * 0.3);
     const nMat = new THREE.MeshBasicMaterial({ map: n.tex, transparent: true, opacity: 0, toneMapped: false });
     fadeMat(st, nMat, 0.9);
@@ -3628,6 +3656,8 @@ function runAction(obj) {
   const now = performance.now();
   if (now - lastActionT < 350) return;
   lastActionT = now;
+  const st = obj.userData.st;
+  if (st && st.ex && st.ex.id && window.__geoeffnet) window.__geoeffnet.add(st.ex.id);
   obj.userData.action.run();
 }
 
@@ -3637,14 +3667,14 @@ let lastPtrX = window.innerWidth / 2, lastPtrY = window.innerHeight / 2;
 let yaw = 0, pitch = 0;
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
-  if (!started || controls.isLocked) return;
+  if (!started || controls.isLocked || window.__raumDrinnen) return;
   dragging = true; dragDist = 0; lastX = e.clientX; lastY = e.clientY;
   const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   yaw = eu.y; pitch = eu.x;
 });
 addEventListener('pointerup', e => {
   // Klick ohne Ziehen zaehlt im No-Lock-Modus als Aktivierung
-  if (e.button === 0 && dragging && noLockMode && unlocked && !paused && dragDist < 6) {
+  if (e.button === 0 && dragging && noLockMode && unlocked && !paused && !holFlug && dragDist < (e.pointerType === 'touch' ? 16 : 6)) {
     const ndc = new THREE.Vector2(
       (e.clientX / window.innerWidth) * 2 - 1,
       -(e.clientY / window.innerHeight) * 2 + 1
@@ -3652,6 +3682,7 @@ addEventListener('pointerup', e => {
     raycaster.setFromCamera(ndc, camera);
     const hit = raycaster.intersectObjects(clickables, false)[0];
     if (hit && hit.distance < 9.5 && hit.object.userData.action) runAction(hit.object);
+    else if (window.__handy) bodenTippen(raycaster.ray);
   }
   dragging = false;
 });
@@ -3659,8 +3690,9 @@ addEventListener('pointermove', e => {
   lastPtrX = e.clientX; lastPtrY = e.clientY;
   if (!dragging || controls.isLocked) return;
   dragDist += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
-  yaw -= (e.clientX - lastX) * 0.0031;
-  pitch -= (e.clientY - lastY) * 0.0031;
+  const empf = e.pointerType === 'touch' ? 0.0021 : 0.0031;
+  yaw -= (e.clientX - lastX) * empf;
+  pitch -= (e.clientY - lastY) * empf;
   pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
   lastX = e.clientX; lastY = e.clientY;
   camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
@@ -3712,17 +3744,1522 @@ if (TEXTSTART) {
   z2.innerHTML = 'Gehen und drehen mit den Pfeiltasten.<br>Umschauen mit Maus oder Touchpad.<br>Klick oder Enter öffnet ein Stück, Esc gibt die Maus frei.';
   const z3 = document.createElement('p'); z3.style.cssText = 'margin:14px 0 0;font-weight:700;';
   z3.textContent = 'Klick, um loszugehen';
-  los.append(z1, z2, z3);
+  // ===================================================== Das zwölfte Stück
+  // Am Ende des Gangs, neben dem Future City Walk, hängt ein leerer Rahmen. Der Raum
+  // spricht nie von selbst. Wer will, gibt ihm ein Thema: Der Raum stellt zwei Richtungen
+  // bis 2035 in den Raum, holt passende Stücke heran und sucht im Netz ein Signal von heute.
+  // Nach der Wahl schreibt er eine Szene aus dem Jahr 2035 in den Rahmen.
+  // Man kann ihn auch einfach etwas fragen. Die Leitung ist sichtbar: Deine Worte fliegen
+  // ans Ende des Gangs, dort arbeitet es, die Antwort kommt als Splitter zurück.
+  const HOLEN = _wahl.get('holen') ? _wahl.get('holen') !== '0' : VORSCHAU_NEU;
+  // Adresse des Zwischendienstes bei Cloudflare. Leer: Der Raum antwortet mit Beispielen.
+  const RAUM_API = 'https://werkstatt-raum.florian-zeiser.workers.dev';
+  const MAX_ZUEGE = 6;
+  const ENG = () => window.__handy && innerWidth < innerHeight;
+  const geoeffnet = window.__geoeffnet = new Set();
+
+  // ------------------------------------------- Beispiele, solange kein Modell dran ist
+  const BEISPIELE = [
+    { muster: /kind|familie|schule|tochter|sohn|enkel/, stuecke: ['aus-der-zeit-gefallen', 'future-city-walk'] },
+    { muster: /vertrieb|verkauf|kunde|sales|angebot|markt/, stuecke: ['ai-slop-pandemic', 'aus-der-zeit-gefallen'] },
+    { muster: /entscheid|meeting|konzept|führung|fuehrung|organisation|mail|chef|büro|buero/, stuecke: ['ai-slop-pandemic', 'meeting-monster'] },
+    { muster: /fachkr|personal|arbeit|job|beruf|mitarbeit|team|azubi|pflege/, stuecke: ['aus-der-zeit-gefallen', 'meeting-monster'] },
+    { muster: /stadt|ort|dorf|wohn|heimat|region|klima|hitze|gemeinde|garten/, stuecke: ['sulzburg-3d', 'eine-strasse-vier-zukuenfte'] },
+    { muster: /\b(ki|ai|gpt|chatgpt|claude|llm)\b|modell|fortschritt|schnell|bild|tempo|technik|prompt/, stuecke: ['salmon', 'uhren'] },
+    { muster: /zukunft|szenari|foresight|2030|2035|trend|wandel|strateg/, stuecke: ['future-city-walk', 'eine-strasse-vier-zukuenfte'] }
+  ];
+  const SAETZE = {
+    'salmon': 'Derselbe Prompt 2022 und 2026. Dazwischen liegen nur vier Jahre.',
+    'uhren': '2023 zeichnete kein Bildmodell eine andere Uhrzeit als 10:10.',
+    'aus-der-zeit-gefallen': 'Berufe, die einmal selbstverständlich waren, und am Ende die Frage nach deinem.',
+    'future-city-walk': 'Vier Städte 2035 mit vier Logiken, zum Durchgehen.',
+    'ai-slop-pandemic': 'Eine Firma verliert in 47 Tagen ihre klaren Sätze.',
+    'meeting-monster': 'Meetings, die enden, ohne dass etwas entschieden ist.',
+    'sulzburg-3d': 'Ein echter Ort aus offenen Daten, mit Blick auf Hitze im Jahr 2040.',
+    'eine-strasse-vier-zukuenfte': 'Eine Straße, viermal 2035. Nur die Systeme sind andere.'
+  };
+  const beispielStuecke = text => {
+    const f = ' ' + String(text || '').toLowerCase() + ' ';
+    const b = BEISPIELE.find(x => x.muster.test(f));
+    const ids = (b ? b.stuecke : ['salmon', 'future-city-walk']).filter(id => !geoeffnet.has(id)).concat(b ? b.stuecke : []).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2);
+    return ids.map(id => ({ id, satz: SAETZE[id] || '' }));
+  };
+  const beispiel = (schritt, k) => {
+    if (schritt === 'signal') return { signal: { titel: 'Hier steht live eine aktuelle Meldung zu deinem Thema', quelle: 'Vorschau', datum: '', url: '', satz: 'Das Modell sucht sie im Netz und nennt die Quelle.' } };
+    if (schritt === 'szene') return { titel: k.thema + ', ' + k.richtung.titel.replace(/^Wenn\b/, 'wenn'), zeit: 'Dienstag, 13. März 2035, 18:40 Uhr', szene: 'Hier steht live eine Szene aus dem Jahr 2035. Das Modell schreibt sie aus deinem Thema, der Richtung, die du gewählt hast, und dem Signal von heute. Eine Figur, ein Tag, eine Sache, die anders ist, und etwas, das hakt.', waswaerewenn: 'Hier steht eine Frage, die eine Annahme der Szene umdreht.' };
+    const t = k.verlauf[k.verlauf.length - 1].text;
+    if (/\?\s*$/.test(t)) return { art: 'frage', antwort: 'Hier antwortet live das Modell, mit dem, was im Werkstattbuch steht.', stuecke: beispielStuecke(t).slice(0, 1), weiter: 'Oder nenn ein Thema, dann baut der Raum das zwölfte Stück.' };
+    const thema = t.replace(/[.!]+$/, '').slice(0, 60);
+    return { art: 'thema', antwort: '', thema: thema.charAt(0).toUpperCase() + thema.slice(1), richtungen: [{ titel: 'Wenn es schnell geht', satz: 'Hier steht live eine Richtung, die zu deinem Thema passt.' }, { titel: 'Wenn es keiner will', satz: 'Und hier die andere, mit genau einer anderen Annahme.' }], stuecke: beispielStuecke(t), suchbegriff: thema };
+  };
+  const notfall = schritt => schritt === 'signal' ? { signal: null }
+    : schritt === 'szene' ? { fehler: true }
+    : { art: 'ende', antwort: 'Der Raum ist gerade nicht erreichbar. Die Stücke sind trotzdem alle da.' };
+  // Ein Schritt beim Zwischendienst: eingabe, signal oder szene
+  const raumFragen = (schritt, k) => {
+    const t0 = performance.now();
+    const fertig = (d, extra) => Object.assign({}, d, extra, { ms: performance.now() - t0 });
+    if (RAUM_API) {
+      const ctrl = new AbortController();
+      const uhr = setTimeout(() => ctrl.abort(), schritt === 'eingabe' ? 45000 : 60000);
+      return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ schritt }, k)), signal: ctrl.signal })
+        .then(r => r.ok ? r.json() : Promise.reject(r.status))
+        .then(d => fertig(d, { live: true }))
+        .catch(() => fertig(notfall(schritt), { live: false, fehler: true }))
+        .finally(() => clearTimeout(uhr));
+    }
+    return new Promise(res => setTimeout(() => res(fertig(beispiel(schritt, k), { live: false })), schritt === 'signal' ? 4000 : 1500 + Math.random() * 1200));
+  };
+
+  // ------------------------------------------------------------- Zeit und Plan
+  let rz = 0;
+  const plan = [];
+  const bald = (sek, fn) => plan.push({ t: rz + sek, fn });
+
+  // ------------------------------------------------------------- Eingang
+  const fragKnopf = document.createElement('button');
+  fragKnopf.type = 'button'; fragKnopf.textContent = 'Das zwölfte Stück';
+  fragKnopf.style.cssText = 'position:fixed;right:18px;bottom:16px;z-index:12;display:none;font:inherit;font-size:.95rem;color:#F1EEE7;background:rgba(22,18,12,.55);border:0;border-radius:3px;padding:10px 14px;text-decoration:underline;text-underline-offset:5px;';
+  document.body.appendChild(fragKnopf);
+  fragKnopf.addEventListener('click', e => { e.stopPropagation(); raumBetreten(); });
+  addEventListener('keydown', e => {
+    if (!HOLEN || e.code !== 'KeyF' || e.repeat || !unlocked || losOffen || paused || kinoFilm || aussenAktiv || holFlug || raumDrinnen) return;
+    e.preventDefault();
+    raumBetreten();
+  });
+
+  // ------------------------------------------------------------- Anzeige
+  // Die Leitung: Deine Worte → Cloudflare → Modell → zurück. Die Stationen leuchten nacheinander auf.
+  const MODELL_ANZEIGE = 'Claude Opus 5.5';
+  const modellName = id => ({ 'claude-opus-5-5': 'Claude Opus 5.5', 'claude-sonnet-5-5': 'Claude Sonnet 5.5', 'claude-haiku-5-5': 'Claude Haiku 5.5' })[id] || id || MODELL_ANZEIGE;
+  const leitung = document.createElement('div');
+  leitung.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:12;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 10px;max-width:92vw;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;opacity:0;transition:opacity .6s ease;pointer-events:none;';
+  if (window.__handy) { leitung.style.bottom = 'auto'; leitung.style.top = '14px'; leitung.style.fontSize = '10px'; }
+  document.body.appendChild(leitung);
+  const knoten = ['Live', 'Deine Worte', 'Cloudflare', MODELL_ANZEIGE, 'zurück', ''].map((t, i) => {
+    const e = document.createElement('span'); e.textContent = t;
+    e.style.transition = 'color .4s ease, text-shadow .4s ease';
+    if (i > 1 && i < 5) { const pf = document.createElement('span'); pf.textContent = '→'; pf.style.color = 'rgba(180,154,98,.45)'; leitung.appendChild(pf); }
+    leitung.appendChild(e);
+    return e;
+  });
+  knoten[0].style.color = '#B49A62';
+  let leitStufe = -1;
+  const leitungSetzen = stufe => {
+    leitStufe = stufe;
+    leitung.style.opacity = stufe < 0 ? 0 : 1;
+    for (let i = 1; i <= 4; i++) {
+      const e = knoten[i], aktiv = i === stufe, vorbei = i < stufe || stufe >= 5;
+      e.style.color = aktiv ? '#F6EBD3' : (vorbei ? '#B49A62' : 'rgba(205,196,178,.32)');
+      e.style.textShadow = aktiv ? '0 0 10px rgba(240,207,142,.7)' : 'none';
+    }
+  };
+  const holStatus = { style: { set opacity(v) { if (+v === 0) leitungSetzen(-1); } } };
+  const schleier = document.createElement('div');
+  schleier.style.cssText = 'position:fixed;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity 1.1s ease;background:radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 26%, rgba(4,3,2,.62) 100%);';
+  document.body.appendChild(schleier);
+
+  // ------------------------------------------------------------- Splitter
+  const HOL_N = 1100;
+  const holMat = splitterMaterial(); holMat.opacity = 1;
+  const holMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), holMat, HOL_N);
+  holMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(HOL_N * 3), 3);
+  holMesh.frustumCulled = false; holMesh.visible = false; holMesh.count = 0; holMesh.renderOrder = 6;
+  scene.add(holMesh);
+  let holSp = [];
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color(), _v = new THREE.Vector3();
+  const warmFarbe = () => (Math.random() < 0.12 ? new THREE.Color(0xe8f1ee) : new THREE.Color(0xf2d9a8)).multiplyScalar(0.45 + Math.random() * 0.55);
+  const neuerSplitter = () => ({
+    modus: 'flug', a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), mitte: new THREE.Vector3(),
+    t0: 0, dauer: 1, ab: -1, ein: true, danach: '', ziel: null,
+    w: 0.04 + Math.random() * 0.1, h: Math.random() < 0.5 ? 0.012 + Math.random() * 0.025 : 0.03 + Math.random() * 0.07,
+    rx: Math.random() * 6.28, ry: Math.random() * 6.28, dr: (Math.random() - 0.5) * 2.4, farbe: warmFarbe(),
+    phase: Math.random() * 6.28, tempo: 0.35 + Math.random() * 0.5, r: 0.35 + Math.pow(Math.random(), 0.6) * 0.75, hoch: (Math.random() - 0.5) * 1.5
+  });
+  const bez = (a, c, b, s, o) => { const u = 1 - s; return o.set(u * u * a.x + 2 * u * s * c.x + s * s * b.x, u * u * a.y + 2 * u * s * c.y + s * s * b.y, u * u * a.z + 2 * u * s * c.z + s * s * b.z); };
+  const bogen = sp => { sp.c.lerpVectors(sp.a, sp.b, 0.5); sp.c.y += 0.6 + Math.random() * 1.4; sp.c.x += (Math.random() - 0.5) * 1.6; };
+  const wolkenPunkt = (sp, z, o) => {
+    const steig = easeInOut(THREE.MathUtils.clamp((z - sp.t0) / 0.9, 0, 1));
+    const w = sp.phase + z * sp.tempo;
+    o.set(sp.mitte.x + Math.cos(w) * 1.0 * sp.r, sp.mitte.y + sp.hoch * 0.6 + Math.sin(z * 0.9 + sp.phase) * 0.1, sp.mitte.z + Math.sin(w) * 0.7 * sp.r);
+    return o.lerpVectors(sp.a, o, steig), steig;
+  };
+  // Ein Strom: n Splitter von Punkten der Quelle zu Punkten des Ziels
+  const strom = (n, von, zu, start, dauer, extra = {}) => {
+    let ende = 0;
+    for (let i = 0; i < n && holSp.length < HOL_N; i++) {
+      const sp = neuerSplitter();
+      von(sp.a); zu(sp.b); bogen(sp);
+      sp.dauer = dauer * (0.75 + Math.random() * 0.5);
+      sp.t0 = rz + start + Math.random() * 0.6;
+      Object.assign(sp, extra);
+      if (extra.mitte) sp.mitte = extra.mitte.clone();
+      ende = Math.max(ende, sp.t0 + sp.dauer);
+      holSp.push(sp);
+    }
+    holMesh.visible = true;
+    return ende - rz;
+  };
+  const ENDE_P = () => new THREE.Vector3(0, 2.3, HALL.zEnd + 3.2);
+  const endePunkt = o => o.set((Math.random() - 0.5) * 9, 0.6 + Math.random() * 3.4, HALL.zEnd + 0.4 + Math.random() * 2.6);
+
+  // ------------------------------------------------------------- Schrift in der Luft
+  const schriftTafel = (teile, breite) => {
+    const W = 1800, pad = 40, maxW = W - pad * 2;
+    const m = document.createElement('canvas').getContext('2d');
+    const zeilen = [];
+    for (const t of teile) {
+      m.font = t.f;
+      for (const l of wrapLines(m, t.t, maxW)) zeilen.push({ l, f: t.f, c: t.c, lh: t.lh });
+      zeilen.push({ abstand: t.ab || 0 });
+    }
+    const H = Math.ceil(pad * 2 + zeilen.reduce((s, z) => s + (z.lh || z.abstand || 0), 0));
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      let y = pad;
+      for (const z of zeilen) {
+        if (!z.lh) { y += z.abstand; continue; }
+        ctx.font = z.f;
+        ctx.fillStyle = 'rgba(10,8,5,0.85)'; ctx.shadowColor = 'rgba(10,8,5,0.95)'; ctx.shadowBlur = 34;
+        ctx.fillText(z.l, w / 2, y); ctx.fillText(z.l, w / 2, y);
+        ctx.fillStyle = z.c; ctx.shadowColor = 'rgba(240,207,142,.55)'; ctx.shadowBlur = 22;
+        ctx.fillText(z.l, w / 2, y);
+        y += z.lh;
+      }
+    }, W, H);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite * H / W), mat);
+    mesh.renderOrder = 7;
+    scene.add(mesh);
+    return { mesh, mat, k: 0, ziel: 0, tempo: 1.6, b: breite, h: breite * H / W };
+  };
+  const GROSS = '600 64px "IBM Plex Sans", sans-serif', KLEIN = '400 44px "IBM Plex Sans", sans-serif', MONO = '400 34px "IBM Plex Mono", monospace';
+  const textPunkt = (t, o) => { o.set((Math.random() - 0.5) * t.b * 0.9, (Math.random() - 0.5) * t.h * 0.8, 0); return t.mesh.localToWorld(o); };
+  const texte = [];
+  const textWeg = t => { t.ziel = 0; t.weg = true; const j = clickables.indexOf(t.mesh); if (j >= 0) clickables.splice(j, 1); };
+
+  // ------------------------------------------------------------- Tafeln der Stücke
+  const hauptBild = st => { const m = st.imgMats[0]; return m ? st.group.children.find(c => c.material === m) : null; };
+  const wandPunkt = (st, o) => { const mesh = hauptBild(st); if (mesh) mesh.getWorldPosition(o); else { st.group.getWorldPosition(o); o.y = 1.9; } return o; };
+  const holSchild = (ex, satz, fuss) => {
+    const W = 1024, pad = 64, maxW = W - pad * 2;
+    const fD = '700 30px "IBM Plex Mono", monospace', fT = '700 58px "IBM Plex Sans", sans-serif';
+    const fS = '400 42px "IBM Plex Sans", sans-serif', fF = '700 27px "IBM Plex Mono", monospace';
+    const m = document.createElement('canvas').getContext('2d');
+    m.font = fT; const tl = wrapLines(m, ex.titel || '', maxW);
+    m.font = fS; const sl = satz ? wrapLines(m, satz, maxW) : [];
+    const H = Math.ceil(pad + 34 + 20 + tl.length * 66 + 16 + sl.length * 56 + 28 + 30 + pad - 18);
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'top';
+      let y = pad;
+      ctx.font = fD; ctx.fillStyle = PAL.cSoft; ctx.fillText(String(ex.datum || '').toUpperCase(), pad, y); y += 34 + 20;
+      ctx.font = fT; ctx.fillStyle = PAL.cInk; for (const l of tl) { ctx.fillText(l, pad, y); y += 66; }
+      y += 16; ctx.font = fS; for (const l of sl) { ctx.fillText(l, pad, y); y += 56; }
+      y += 28; ctx.font = fF; ctx.fillStyle = PAL.cAccent; ctx.fillText(fuss, pad, y);
+    }, W, H);
+    return { tex, aspect: W / H };
+  };
+  const tafeln = [];
+  const holTafel = (st, satz, pos, rotY) => {
+    const ex = st.ex;
+    const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = rotY; scene.add(g);
+    const quelle = st.imgMats[0];
+    let iw = 1.5, ih = 0.85;
+    const mesh = hauptBild(st);
+    if (mesh && mesh.geometry.parameters) { const a = mesh.geometry.parameters.width / mesh.geometry.parameters.height; ih = iw / a; if (ih > 1.05) { ih = 1.05; iw = ih * a; } }
+    const link = (ex.medien || []).find(m => m.typ === 'link' && m.url && !String(m.url).startsWith('#'));
+    const fremd = link ? (link.lesen ? leseAction(link) : linkAction(link.url, link.label)) : null;
+    const KLICK = window.__handy ? 'TIPPEN' : 'KLICK';
+    const fuss = (window.__handy && ex.nur_rechner) ? 'AM RECHNER SPIELEN' : KLICK + ' · ' + (link ? (link.lesen ? 'ÖFFNET HIER' : 'ÖFFNET EXTERN') : 'HINGEHEN');
+    const action = fremd
+      ? { hud: () => (ex.titel || '') + (link.lesen ? ' · öffnet hier' : ' · öffnet extern'), run: () => { geoeffnet.add(ex.id); fremd.run(); } }
+      : { hud: () => (ex.titel || '') + ' · hingehen', run: () => holHingehen(st) };
+    const yBild = 2.3, mats = [];
+    const rahmenMat = new THREE.MeshBasicMaterial({ color: 0x14110d, transparent: true, opacity: 0 });
+    const rahmen = new THREE.Mesh(new THREE.PlaneGeometry(iw + 0.08, ih + 0.08), rahmenMat);
+    rahmen.position.set(0, yBild, -0.006); g.add(rahmen); mats.push([rahmenMat, 0.95]);
+    const bildMat = new THREE.MeshBasicMaterial({ map: quelle ? quelle.map : null, color: quelle && quelle.map ? 0xffffff : 0x2a241c, transparent: true, opacity: 0 });
+    const bild = new THREE.Mesh(new THREE.PlaneGeometry(iw, ih), bildMat); bild.position.set(0, yBild, 0); g.add(bild); mats.push([bildMat, 1]);
+    const { tex, aspect } = holSchild(ex, satz, fuss);
+    const sw = 1.5, sh = sw / aspect, ySchild = yBild - ih / 2 - 0.08 - sh / 2;
+    const schildMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0 });
+    const schild = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), schildMat); schild.position.set(0, ySchild, 0.002); g.add(schild); mats.push([schildMat, 1]);
+    bild.userData.action = action; schild.userData.action = action;
+    clickables.push(bild, schild);
+    g.updateMatrixWorld(true);
+    const t = { g, mats, st, bild, schild, iw, ih, sw, sh, yBild, ySchild, k: 0, ziel: 0, weg: false, schwebe: Math.random() * 6.28, quelle: wandPunkt(st, new THREE.Vector3()) };
+    tafeln.push(t);
+    return t;
+  };
+  const tafelPunkt = (t, o) => {
+    if (Math.random() < 0.7) o.set((Math.random() - 0.5) * t.iw, t.yBild + (Math.random() - 0.5) * t.ih, 0);
+    else o.set((Math.random() - 0.5) * t.sw, t.ySchild + (Math.random() - 0.5) * t.sh, 0);
+    return t.g.localToWorld(o);
+  };
+  const tafelnZurueck = () => {
+    for (const t of tafeln) {
+      if (t.weg) continue;
+      t.weg = true; t.ziel = 0;
+      for (const o of [t.bild, t.schild]) { const i = clickables.indexOf(o); if (i >= 0) clickables.splice(i, 1); }
+      const weite = t.quelle.distanceTo(t.g.position);
+      const d = strom(110, o => tafelPunkt(t, o), o => o.copy(t.quelle).add(_v.set((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, 0)), 0.1, 0.8 + weite / 30);
+      bald(d, () => { t.st.holBlitz = 1; });
+    }
+  };
+  const holHingehen = st => {
+    tafelnZurueck();
+    for (const t of texte) if (!t.bleibt) textWeg(t);
+    const ziel = new THREE.Vector3(), n = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
+    st.group.getWorldPosition(ziel); st.group.getWorldQuaternion(q);
+    n.applyQuaternion(q); n.y = 0; n.normalize();
+    const zielP = ziel.clone().addScaledVector(n, 3.6); zielP.y = EYE;
+    const hw = halfWAt(zielP.z) - 0.6; zielP.x = THREE.MathUtils.clamp(zielP.x, -hw, hw);
+    const blick = ziel.clone(); blick.y = EYE - 0.05;
+    const zielQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(zielP, blick, HOCH));
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP, zielQ, t: 0, dauer: 1.4 + camera.position.distanceTo(zielP) / 16 };
+    vel.set(0, 0, 0);
+    actionEl.style.opacity = 0; lastHud = '';
+  };
+
+  let tippRing = null;
+
+  // ------------------------------------------------------------- Die Tür zum Raum
+  // Am Ende des Gangs, links neben dem Future City Walk, sitzt eine Tür aus Splittern.
+  // Dahinter liegt das Ungebaute: der Raum, in dem das zwölfte Stück entsteht.
+  const RX = -4.85, RW = 1.7, RH = 2.75, RY = RH / 2 + 0.02;
+  const rahmenSt = (() => {
+    const g = new THREE.Group();
+    g.position.set(RX, 0, HALL.zEnd + 0.19);
+    g.visible = false;
+    building.add(g);
+    const st = { ex: { id: 'der-raum', titel: 'Der Raum' }, group: g, mats: [], haloMats: [], imgMats: [], gaze: 0, k: 0, holBlitz: 0 };
+    st.setK = k => {
+      st.k = k;
+      g.visible = k > 0.002;
+      for (const m of st.mats) m.opacity = (m.userData.final ?? 1) * k;
+      for (const m of st.haloMats) m.opacity = m.userData.maxOp * 0.72 * k * (1 + 2.4 * st.holBlitz);
+    };
+    return st;
+  })();
+  const TUER_TEXT = 'Was gilt heute als selbstverständlich? Der Raum schreibt es live auf und dreht es um.';
+  const tuerTextur = () => canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#100d0a'; ctx.fillRect(0, 0, w, h);
+    // Ein Mosaik aus Splittern, zur Mitte hin dichter
+    let saat = 77;
+    const zuf = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+    for (let i = 0; i < 620; i++) {
+      const x = zuf() * w, y = zuf() * h;
+      const mitte = 1 - Math.min(1, Math.hypot((x / w - 0.5) * 1.6, y / h - 0.5) * 1.6);
+      ctx.fillStyle = 'rgba(242,217,168,' + (0.04 + 0.3 * mitte * zuf()).toFixed(3) + ')';
+      ctx.save(); ctx.translate(x, y); ctx.rotate(zuf() * Math.PI);
+      ctx.fillRect(-(4 + zuf() * 14), -(1 + zuf() * 3), 8 + zuf() * 28, 2 + zuf() * 6);
+      ctx.restore();
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    let y = h * 0.34;
+    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#D9B978';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText('DAS ZWÖLFTE STÜCK', w / 2, y); y += 74;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = '400 46px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#EFE6D4';
+    ctx.shadowColor = 'rgba(10,8,5,0.9)'; ctx.shadowBlur = 16;
+    for (const z of wrapLines(ctx, TUER_TEXT, w - 140)) { ctx.fillText(z, w / 2, y); y += 62; }
+    ctx.shadowBlur = 0;
+    ctx.font = '500 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#B49A62';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · EINTRETEN', w / 2, h * 0.8);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }, 760, 1230);
+  const rahmenPanel = addPanel(rahmenSt, RW, RH, tuerTextur(), 0, RY, { haloOp: 0.45, dunkel: true });
+  rahmenPanel.img.userData.action = { hud: () => 'Der Raum · eintreten', run: () => raumBetreten() };
+  clickables.push(rahmenPanel.img);
+  let rahmenKopfMat = null;
+  {
+    const { tex, aspect } = leuchtSchrift('Der Raum');
+    const mat = rahmenKopfMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false });
+    fadeMat(rahmenSt, mat, 0.95);
+    const hw = Math.min(2.2, aspect * 0.78);
+    const kopf = new THREE.Mesh(new THREE.PlaneGeometry(hw, hw / aspect), mat);
+    kopf.position.set(0, RH + 0.5, 0.01);
+    rahmenSt.group.add(kopf);
+  }
+
+  // Ist der Dienst da? Sonst bleibt die Tür weg.
+  let raumWach = HOLEN && !RAUM_API;
+  let raumFassung = 0;   // ab Fassung 6 kann der Dienst umkehren
+  let rahmenK = 0;
+  if (HOLEN && RAUM_API) {
+    fetch(RAUM_API.replace(/\/$/, '') + '/status').then(r => r.ok ? r.json() : null).then(d => {
+      raumWach = !!(d && d.an);
+      raumFassung = (d && +d.fassung) || 0;
+      if (raumWach && window.__handy && unlocked && !losOffen) fragKnopf.style.display = 'block';
+    }).catch(() => { raumWach = false; });
+  }
+
+  // ------------------------------------------------------------- Atem und Puls des Rahmens
+  // Wie beim Wesen in Nachtlicht: Der Atem ist ungleichmäßig, kurz ein und lang aus. Der Schein atmet zuerst,
+  // die Schrift etwas später, die kreisenden Splitter noch später. Bei Ereignissen ein Puls mit zwei Wellen.
+  const TAU = Math.PI * 2;
+  const rahmenMitte = new THREE.Vector3(RX, RY, HALL.zEnd + 0.19);
+  const rahmenHalo = rahmenSt.group.children.find(c => c.material === rahmenSt.haloMats[0]);
+  const welleTex = canvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,226,180,1)'; ctx.lineWidth = 6;
+    ctx.shadowColor = 'rgba(255,214,150,1)'; ctx.shadowBlur = 18;
+    ctx.strokeRect(24, 24, w - 48, h - 48); ctx.strokeRect(24, 24, w - 48, h - 48);
+  }, 512, Math.round(512 * (RH + 0.25) / (RW + 0.25)));
+  const wellen = [0, 1].map(() => {
+    const m = new THREE.MeshBasicMaterial({ map: welleTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(RW + 0.25, RH + 0.25), m);
+    mesh.position.copy(rahmenMitte); mesh.position.z += 0.04; mesh.visible = false; mesh.renderOrder = 6;
+    scene.add(mesh);
+    return { mesh, m, t: 9, s: 0 };
+  });
+  const rahmenAtem = { ph: 0, kick: 0, wach: 0, bemerkt: false, ruhe: 0 };
+  const pulsRahmen = (s = 1) => {
+    rahmenSt.holBlitz = Math.max(rahmenSt.holBlitz, 0.7 * s);
+    rahmenAtem.kick = Math.max(rahmenAtem.kick, s);
+    wellen[0].t = 0; wellen[0].s = s;
+    wellen[1].t = -0.35; wellen[1].s = s * 0.6;
+  };
+  const hinweisZeigen = () => {
+    const h = document.getElementById('hint');
+    if (!h || losOffen) return;
+    // Am Handy zwei Zeilen: der Satz, darunter was zu tun ist
+    if (window.__handy) {
+      h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir\nTür antippen';
+      h.style.whiteSpace = 'pre-line'; h.style.width = '84vw'; h.style.boxSizing = 'border-box'; h.style.textAlign = 'center'; h.style.lineHeight = '1.7';
+    } else h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir · Tür anklicken oder F';
+    h.style.opacity = 1;
+    setTimeout(() => { h.style.opacity = 0; }, 6500);
+  };
+  // Lose Splitter kreisen vor dem leeren Rahmen, auf geneigten Bahnen. Kommt man näher, rücken sie zusammen.
+  const BAHN_N = 60;
+  const bahnMat = splitterMaterial(); bahnMat.opacity = 1;
+  const bahnMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), bahnMat, BAHN_N);
+  bahnMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BAHN_N * 3), 3);
+  bahnMesh.frustumCulled = false; bahnMesh.count = 0; bahnMesh.visible = false; bahnMesh.renderOrder = 6;
+  scene.add(bahnMesh);
+  const bahnen = Array.from({ length: BAHN_N }, () => ({
+    cx: (Math.random() - 0.5) * 0.7, cy: (Math.random() - 0.5) * 0.6, z: 0.18 + Math.random() * 0.55,
+    a: 0.4 + Math.random() * 0.6, q: 0.3 + Math.random() * 0.5, kipp: Math.random() * TAU,
+    ph: Math.random() * TAU, w: (0.12 + Math.random() * 0.28) * (Math.random() < 0.5 ? -1 : 1),
+    gr: 0.05 + Math.random() * 0.09, h: Math.random() < 0.5 ? 0.016 + Math.random() * 0.025 : 0.035 + Math.random() * 0.06,
+    rx: Math.random() * TAU, ry: Math.random() * TAU, dr: (Math.random() - 0.5) * 2, farbe: warmFarbe(), verz: Math.random()
+  }));
+  const S03z = (schwellen.find(x => x.phase && x.phase.nr === '03') || { z: -37.6 }).z;
+  const rahmenTick = dt => {
+    const d = Math.hypot(camera.position.x - RX, camera.position.z - HALL.zEnd);
+    // Ab der Schwelle zu 2026 wacht der Rahmen auf, auf den ersten sechs Metern langsam
+    const wachZiel = rahmenK * THREE.MathUtils.clamp((S03z - camera.position.z) / 6, 0, 1);
+    rahmenAtem.wach += (wachZiel - rahmenAtem.wach) * Math.min(1, dt * 1.2);
+    const gebaut = !!gs.stueck && gs.phase !== 'baut';
+    const wach = rahmenAtem.wach * (gebaut ? 0.55 : 1);
+    const hz = false ? 0.5 : false ? 0.32 : 0.2;
+    rahmenAtem.ph += dt * hz;
+    const bx = TAU * rahmenAtem.ph;
+    const atem = Math.sin(bx + 0.4 * Math.sin(bx));
+    const atemSpaet = Math.sin(bx - 0.8 + 0.4 * Math.sin(bx - 0.8));
+    rahmenAtem.kick = Math.max(0, rahmenAtem.kick - dt * 1.4);
+    rahmenSt.holBlitz = Math.max(0, rahmenSt.holBlitz - dt * 0.8);
+    rahmenSt.setK(rahmenK);
+    // Schein, Schrift, Bild
+    const schein = 1 + wach * (1.0 + 0.9 * atem) + 2.4 * rahmenSt.holBlitz;
+    for (const m of rahmenSt.haloMats) m.opacity = m.userData.maxOp * 0.72 * rahmenK * schein;
+    if (rahmenHalo) rahmenHalo.scale.setScalar(1 + wach * 0.05 * (1 + atemSpaet) + 0.08 * rahmenAtem.kick);
+    if (rahmenKopfMat) rahmenKopfMat.opacity = 0.95 * rahmenK * (1 - wach * 0.22 * (0.5 - 0.5 * atemSpaet));
+    rahmenPanel.imgMat.color.setScalar(1 + 0.25 * rahmenSt.holBlitz + (gebaut ? 0 : 0.05 * wach * (1 + atem)));
+    // Bemerken: einmal ein Puls und ein Hinweis, danach in Ruhe ab und zu ein leiser Herzschlag
+    if (!rahmenAtem.bemerkt && rahmenAtem.wach > 0.5 && d < 14 && !raumDrinnen) { rahmenAtem.bemerkt = true; pulsRahmen(1); if (!gs.stueck) hinweisZeigen(); }
+    // Wellen
+    for (const w of wellen) {
+      w.t += dt;
+      const u = w.t / 1.8;
+      if (u < 0 || u > 1) { w.mesh.visible = false; continue; }
+      const e = 1 - Math.pow(1 - u, 3), off = 1.3 * e;
+      w.mesh.visible = true;
+      w.mesh.scale.set(1 + off / (RW + 0.25), 1 + off / (RH + 0.25), 1);
+      w.m.opacity = w.s * 0.6 * (1 - u) * (1 - u) * rahmenK;
+    }
+    // Splitter auf ihren Bahnen
+    const sichtbar = rahmenK * wach;
+    if (sichtbar < 0.01) { bahnMesh.visible = false; return; }
+    const amRand = gebaut ? 1 : THREE.MathUtils.smoothstep(13 - d, 0, 5);
+    const zusammen = false ? 0.45 : 1;
+    const RAND_W = RW / 2 + 0.2, RAND_H = RH / 2 + 0.2, UMFANG = 4 * (RAND_W + RAND_H);
+    const anzahl = gebaut ? 14 : BAHN_N;
+    let n = 0;
+    for (let i = 0; i < anzahl; i++) {
+      const b = bahnen[i];
+      b.ph += dt * b.w * (false ? 2.6 : 1);
+      const r = zusammen * (1 + 0.35 * rahmenAtem.kick) * (1 + 0.04 * Math.sin(bx - 1.5));
+      const ex = Math.cos(b.ph) * b.a * r, ey = Math.sin(b.ph) * b.a * b.q * r;
+      const ck = Math.cos(b.kipp), sk = Math.sin(b.kipp);
+      _p.set(rahmenMitte.x + b.cx * r + ck * ex - sk * ey, rahmenMitte.y + b.cy * r + sk * ex + ck * ey, rahmenMitte.z + b.z);
+      if (amRand > 0.001 && gs.phase !== 'baut') {
+        // Punkt auf einem Rechteck knapp außerhalb des Rahmens, die Splitter wandern daran entlang
+        let u = ((b.ph / TAU + b.verz) % 1 + 1) % 1 * UMFANG, rx, ry;
+        if (u < 2 * RAND_W) { rx = -RAND_W + u; ry = RAND_H; }
+        else if ((u -= 2 * RAND_W) < 2 * RAND_H) { rx = RAND_W; ry = RAND_H - u; }
+        else if ((u -= 2 * RAND_H) < 2 * RAND_W) { rx = RAND_W - u; ry = -RAND_H; }
+        else { u -= 2 * RAND_W; rx = -RAND_W; ry = -RAND_H + u; }
+        _v.set(rahmenMitte.x + rx + (b.cx * 0.12), rahmenMitte.y + ry + (b.cy * 0.12), rahmenMitte.z + 0.08 + b.z * 0.3);
+        _p.lerp(_v, amRand);
+      }
+      _e.set(b.rx + rz * b.dr, b.ry + rz * b.dr * 0.7, 0); _q.setFromEuler(_e);
+      _s.set(b.gr, b.h, 1);
+      _m.compose(_p, _q, _s);
+      bahnMesh.setMatrixAt(n, _m);
+      const hell = sichtbar * (gebaut ? 0.35 : 0.8) * (0.5 + 0.5 * (0.5 + 0.5 * Math.sin(bx - 1.5 + b.verz * 2.5)));
+      _c.copy(b.farbe).multiplyScalar(hell * 2.0);
+      bahnMesh.setColorAt(n, _c);
+      n++;
+    }
+    bahnMesh.count = n;
+    bahnMesh.instanceMatrix.needsUpdate = true;
+    bahnMesh.instanceColor.needsUpdate = true;
+    bahnMesh.visible = n > 0;
+  };
+
+  // ------------------------------------------------------------- Der Raum hinter der Tür
+  // Ein runder Raum, weit unter dem Gang, damit nichts vom Gang hineinscheint. Nach einem Spiel von
+  // Jane McGonigal und dem Institute for the Future: „100 Ways Anything Could Be Different in the Future“.
+  // Der Besucher nennt ein Thema. Das Modell schreibt live auf, was dort heute selbstverständlich ist.
+  // Jeder Satz kommt als Zettel aus dem Licht in der Mitte und kreist im Raum. Wer in die Mitte geht,
+  // dreht die Welt um: Die meisten Zettel zerfallen, ein paar fliegen an die Wand und drehen sich um.
+  // Auf der Rückseite steht die Umkehrung. Ein Klick auf eine Tafel sucht im Netz, ob es das schon gibt.
+  // Danach kann man mit dem Raum weiterreden.
+  let raumDrinnen = false, raumWechsel = false, raumVerlassenUm = -9;
+  const RO = new THREE.Vector3(0, -200, 0);
+  const raumGruppe = new THREE.Group(); raumGruppe.position.copy(RO); raumGruppe.visible = false;
+  scene.add(raumGruppe);
+  const W_ = (x, y, z) => new THREE.Vector3(x, y, z).add(RO);         // Raumkoordinaten in Weltkoordinaten
+  const R_WAND = 8, R_GEHEN = 6.6, R_MITTE = 1.2, H_RAUM = 4.4, R_TAFEL = 7.55;
+  const KERN = new THREE.Vector3(0, 3.25, 0);
+  const START = new THREE.Vector3(0, EYE, window.__handy ? 6.3 : 5.8);
+  const KARTE_B = 1.3, TAFEL_S = 2.1, TAFEL_Y = 1.95, MAX_KARTEN = 32, MAX_UMKEHR = 7;
+  const ZAHLWORT = ['Keine', 'Eine', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben'];
+  // Für die Tür im Gang: Gibt es schon ein Stück?
+  const gs = { phase: 'ruhe', stueck: null };
+  const rs = {
+    phase: 'frage', thema: '', titel: '', modell: '', karten: [], umkehr: [], warte: [], naechste: 0,
+    laeuft: false, stromFertig: false, kein: '', fehler: '', anfrage: 0, t0: 0, ms: 0, schritt: 0, live: false,
+    verlauf: [], zuege: 0, gewaehlt: null, sucht: null, gang: null
+  };
+  const winkelLerp = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * k; };
+  const saeubern = (t, max) => String(t || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const raumLive = () => !!RAUM_API && raumFassung >= 6;
+
+  // Texturen für Zettel und Tafeln. Eigene Hülle, damit sie beim nächsten Thema wieder frei werden.
+  const raumTextur = (draw, w, h) => {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    draw(cv.getContext('2d'), w, h);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    return tex;
+  };
+  const MONO_ = gr => '500 ' + gr + 'px "IBM Plex Mono", monospace';
+  const SANS_ = (g, gr) => g + ' ' + gr + 'px "IBM Plex Sans", sans-serif';
+  const blatt = (teile, o = {}) => {
+    const W = o.w || 900, pad = o.pad || 52, maxW = W - pad * 2;
+    const m = document.createElement('canvas').getContext('2d');
+    const b = teile.filter(t => t && t.t).map(t => { m.font = t.f; return Object.assign({}, t, { zeilen: wrapLines(m, t.t, maxW) }); });
+    const H = Math.ceil(pad * 2 + b.reduce((n, x) => n + (x.vor || 0) + x.zeilen.length * x.lh, 0));
+    const tex = raumTextur((ctx, w, h) => {
+      ctx.fillStyle = o.papier || PAL.cPaper; ctx.fillRect(0, 0, w, h);
+      ctx.textBaseline = 'top';
+      let y = pad;
+      for (const x of b) {
+        y += x.vor || 0; ctx.font = x.f; ctx.fillStyle = x.c;
+        if ('letterSpacing' in ctx) ctx.letterSpacing = x.mono ? '3px' : '0px';
+        for (const z of x.zeilen) { ctx.fillText(z, pad, y); y += x.lh; }
+      }
+    }, W, H);
+    return { tex, aspect: W / H };
+  };
+  const vorneBlatt = t => blatt([{ t: 'HEUTE GILT', f: MONO_(26), c: PAL.cSoft, lh: 36, mono: true }, { t, f: SANS_(600, 46), c: PAL.cInk, lh: 58, vor: 12 }]);
+  const hintenBlatt = t => blatt([{ t: 'UMGEDREHT', f: MONO_(26), c: PAL.cAccent, lh: 36, mono: true }, { t, f: SANS_(600, 50), c: PAL.cInk, lh: 62, vor: 12 }], { papier: '#F3E8CF' });
+
+  // ------------------------------------------------ Wände, Boden, Decke und das Licht in der Mitte
+  {
+    const wandTex = canvasTexture((ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#6a553b'); g.addColorStop(0.16, '#43372a'); g.addColorStop(0.6, '#2f271f'); g.addColorStop(1, '#201a14');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      // Putz: viele kleine helle und dunkle Flecken
+      let saat = 911;
+      const zuf = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+      for (let i = 0; i < 9000; i++) {
+        const x = zuf() * w, y = zuf() * h, r = 0.6 + zuf() * 2.2;
+        ctx.fillStyle = zuf() < 0.5 ? 'rgba(255,236,205,' + (0.03 + zuf() * 0.05).toFixed(3) + ')' : 'rgba(0,0,0,' + (0.04 + zuf() * 0.07).toFixed(3) + ')';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // Indirektes Licht von oben, wie die Voute im Gang
+      const l = ctx.createLinearGradient(0, 0, 0, h * 0.34);
+      l.addColorStop(0, 'rgba(255,190,120,0.42)'); l.addColorStop(1, 'rgba(255,190,120,0)');
+      ctx.fillStyle = l; ctx.fillRect(0, 0, w, h * 0.34);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, h - 10, w, 10);
+    }, 1024, 512);
+    wandTex.wrapS = THREE.RepeatWrapping; wandTex.repeat.set(6, 1);
+    const wand = new THREE.Mesh(new THREE.CylinderGeometry(R_WAND, R_WAND, H_RAUM, 96, 1, true), new THREE.MeshBasicMaterial({ map: wandTex, side: THREE.BackSide, fog: false }));
+    wand.position.y = H_RAUM / 2; raumGruppe.add(wand);
+
+    const bodenTex = canvasTexture((ctx, w, h) => {
+      const cx = w / 2, cy = h / 2, pxm = (w / 2) / R_WAND;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, w / 2);
+      g.addColorStop(0, '#463829'); g.addColorStop(0.5, '#2d241b'); g.addColorStop(1, '#1a1510');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.lineWidth = 2;
+      for (let r = 2; r < R_WAND; r += 1.5) { ctx.strokeStyle = 'rgba(232,200,140,' + (0.09 * (1 - r / R_WAND)).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(cx, cy, r * pxm, 0, Math.PI * 2); ctx.stroke(); }
+      for (let i = 0; i < 24; i++) {
+        const a = i / 24 * Math.PI * 2;
+        ctx.strokeStyle = i % 6 === 0 ? 'rgba(232,200,140,0.08)' : 'rgba(232,200,140,0.035)';
+        ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * (R_MITTE + 0.3) * pxm, cy + Math.cos(a) * (R_MITTE + 0.3) * pxm); ctx.lineTo(cx + Math.sin(a) * (R_WAND - 0.4) * pxm, cy + Math.cos(a) * (R_WAND - 0.4) * pxm); ctx.stroke();
+      }
+    }, 1024, 1024);
+    const boden = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 96), new THREE.MeshBasicMaterial({ map: bodenTex, fog: false }));
+    boden.rotation.x = -Math.PI / 2; raumGruppe.add(boden);
+
+    const deckeTex = canvasTexture((ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, '#2a2119'); g.addColorStop(0.7, '#17120d'); g.addColorStop(0.9, '#4a3824'); g.addColorStop(1, '#8a6534');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }, 512, 512);
+    const decke = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 64), new THREE.MeshBasicMaterial({ map: deckeTex, fog: false }));
+    decke.rotation.x = Math.PI / 2; decke.position.y = H_RAUM; raumGruppe.add(decke);
+  }
+  const podest = new THREE.Mesh(new THREE.CylinderGeometry(R_MITTE, R_MITTE + 0.05, 0.07, 64), new THREE.MeshBasicMaterial({ color: 0x2c241b, fog: false }));
+  podest.position.y = 0.035; raumGruppe.add(podest);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R_MITTE - 0.06, R_MITTE + 0.03, 96), ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.075; raumGruppe.add(ring);
+  const kernMat = new THREE.SpriteMaterial({ map: haloTex, color: 0xffd9a0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const kern = new THREE.Sprite(kernMat); kern.position.copy(KERN); kern.scale.setScalar(2.2); raumGruppe.add(kern);
+  const kernLicht = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffcf8a, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  kernLicht.rotation.x = -Math.PI / 2; kernLicht.position.y = 0.08; raumGruppe.add(kernLicht);
+  // Der Ausgang: ein Durchgang in der Wand hinter dem Eingangsstandpunkt
+  const ausgangTex = canvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(255,226,180,1)'; ctx.lineWidth = 7; ctx.shadowColor = 'rgba(255,214,150,1)'; ctx.shadowBlur = 22;
+    ctx.strokeRect(26, 120, w - 52, h - 120); ctx.strokeRect(26, 120, w - 52, h - 120);
+    ctx.shadowBlur = 0; ctx.textAlign = 'center'; ctx.font = MONO_(24); ctx.fillStyle = '#E8CF9C';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+    ctx.fillText('ZURÜCK IN DIE', w / 2, 30); ctx.fillText('WERKSTATT', w / 2, 66);
+  }, 300, 640);
+  const ausgang = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4 * 640 / 300), new THREE.MeshBasicMaterial({ map: ausgangTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  ausgang.position.set(0, 1.4 * 640 / 300 / 2 + 0.02, R_WAND - 0.06); ausgang.rotation.y = Math.PI; raumGruppe.add(ausgang);
+  // Die Zettel kreisen in einer eigenen Gruppe, die sich langsam dreht
+  const wirbel = new THREE.Group(); raumGruppe.add(wirbel);
+  const blende = document.createElement('div');
+  blende.style.cssText = 'position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .55s ease;background:#060504;';
+  document.body.appendChild(blende);
+  const kernWolke = () => strom(150, o => o.copy(W_((Math.random() - 0.5) * 12, Math.random() * 4, (Math.random() - 0.5) * 12)), o => o.copy(W_(KERN.x, KERN.y, KERN.z)).add(_v.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.6)), 0, 2.2, { danach: 'wolke', mitte: W_(KERN.x, KERN.y, KERN.z) });
+
+  // ------------------------------------------------------------- Zettel
+  const kartenPunkt = (k, o) => {
+    const geo = k.vMesh.geometry.parameters;
+    o.set((Math.random() - 0.5) * geo.width * 0.9, (Math.random() - 0.5) * geo.height * 0.8, 0.01);
+    return k.g.localToWorld(o);
+  };
+  const karteKommt = text => {
+    const i = rs.karten.length;
+    const g = new THREE.Group(); g.rotation.order = 'YXZ';
+    const vorne = vorneBlatt(text);
+    const h = KARTE_B / vorne.aspect;
+    const vM = new THREE.MeshBasicMaterial({ map: vorne.tex, transparent: true, opacity: 0, fog: false, toneMapped: false });
+    const vMesh = new THREE.Mesh(new THREE.PlaneGeometry(KARTE_B, h), vM);
+    const hM = new THREE.MeshBasicMaterial({ color: 0xe4d8bf, transparent: true, opacity: 0, fog: false, toneMapped: false });
+    const hMesh = new THREE.Mesh(new THREE.PlaneGeometry(KARTE_B, h), hM);
+    hMesh.rotation.y = Math.PI; hMesh.position.z = -0.003;
+    g.add(vMesh, hMesh);
+    const az = i * 2.399963 + Math.random() * 0.4;
+    const r = 2.3 + 3.5 * Math.pow(Math.random(), 0.8);
+    const y = 1.0 + Math.random() * 1.85;
+    g.position.set(Math.sin(az) * r, y, Math.cos(az) * r);
+    g.rotation.set((Math.random() - 0.5) * 0.14, az + Math.PI + (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.08);
+    g.visible = false;
+    wirbel.add(g);
+    const k = { i, text, g, vMesh, hMesh, vM, hM, k: 0, ziel: 0, emph: 0, phase: Math.random() * 6.28, homeY: y, baseYaw: g.rotation.y, tiltX: g.rotation.x, tiltZ: g.rotation.z, umkehr: '', modus: 'wirbel', klickbar: false };
+    vMesh.userData.karte = k; hMesh.userData.karte = k;
+    rs.karten.push(k);
+    rs.warte.push(k);
+    return k;
+  };
+  // Ein Zettel nach dem anderen erscheint, auch wenn mehrere Sätze auf einmal ankommen
+  const naechsteKarteZeigen = () => {
+    const k = rs.warte.shift();
+    if (!k) return;
+    k.g.visible = true;
+    wirbel.updateMatrixWorld(true);
+    const d = strom(22, o => o.copy(W_(KERN.x, KERN.y, KERN.z)).add(_v.set((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.7)), o => kartenPunkt(k, o), 0, 0.75);
+    bald(Math.max(0.35, d - 0.25), () => { k.ziel = 1; });
+    kernPuls = 1;
+  };
+  let kernPuls = 0;
+
+  // ------------------------------------------------------------- Anzeige im Raum
+  // Oben die vier Schritte, der laufende leuchtet. Darunter die Leitung bis zum Modell.
+  const SCHRITTE = ['Dein Thema', 'Was heute gilt', 'Umgedreht', 'Gibt es das schon?'];
+  const leiste = document.createElement('div');
+  leiste.id = 'raumLeiste';
+  leiste.innerHTML = '<div class="rl-schritte">' + SCHRITTE.map((s, i) => '<span class="rl-schritt"><b>' + (i + 1) + '</b>' + s + '<i></i></span>').join('') + '</div><div class="rl-leitung"></div>';
+  document.body.appendChild(leiste);
+  const leisteSchritte = [...leiste.querySelectorAll('.rl-schritt')];
+  const leisteLeitung = leiste.querySelector('.rl-leitung');
+  const schrittSetzen = n => {
+    rs.schritt = n;
+    leisteSchritte.forEach((e, i) => { e.classList.toggle('aktiv', i + 1 === n); e.classList.toggle('vorbei', i + 1 < n || n > 4); });
+  };
+  const sekunden = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+  const leisteTick = () => {
+    if (!raumDrinnen) return;
+    const zahl = rs.karten.length ? ' · ' + (rs.karten.length - rs.warte.length) : '';
+    const i2 = leisteSchritte[1].querySelector('i');
+    if (i2.textContent !== zahl) i2.textContent = zahl;
+    let t;
+    if (!rs.live && rs.schritt > 1) t = 'Beispiel · noch nicht verbunden · live schreibt hier Claude Opus 5.5';
+    else if (rs.schritt <= 1 && !rs.laeuft) t = raumLive() ? 'Live · Deine Worte → Cloudflare → ' + modellName(rs.modell) : 'Vorschau · noch nicht verbunden';
+    else t = 'Live · Cloudflare → ' + modellName(rs.modell) + (rs.schritt === 4 ? ' + Websuche' : '') + ' · ' + sekunden(rs.laeuft ? performance.now() - rs.t0 : rs.ms);
+    if (leisteLeitung.textContent !== t) leisteLeitung.textContent = t;
+    leisteLeitung.classList.toggle('arbeitet', rs.laeuft);
+  };
+
+  // ------------------------------------------------------------- Die Karte unten
+  // Klar und groß. Im Raum ist die Maus frei: Ziehen schaut um, Tasten gehen, Klick wählt.
+  const stil = document.createElement('style');
+  stil.textContent = `
+    #raumLeiste { position:fixed; top:14px; left:50%; transform:translateX(-50%); z-index:14; display:none; text-align:center; pointer-events:none;
+      font-family:"IBM Plex Mono",monospace; text-transform:uppercase; width:max-content; max-width:96vw; }
+    #raumLeiste .rl-schritte { display:flex; gap:26px; justify-content:center; flex-wrap:wrap; font-size:14px; letter-spacing:.12em; }
+    #raumLeiste .rl-schritt { color:rgba(205,196,178,.34); transition:color .5s ease, text-shadow .5s ease; }
+    #raumLeiste .rl-schritt b { font-weight:700; margin-right:8px; }
+    #raumLeiste .rl-schritt i { font-style:normal; }
+    #raumLeiste .rl-schritt.vorbei { color:#B49A62; }
+    #raumLeiste .rl-schritt.aktiv { color:#FFF3DA; text-shadow:0 0 14px rgba(240,207,142,.9); }
+    #raumLeiste .rl-leitung { margin-top:8px; font-size:11px; letter-spacing:.14em; color:#9C927F; }
+    #raumLeiste .rl-leitung.arbeitet { color:#D9B978; animation:rlAtmen 1.6s ease-in-out infinite; }
+    @keyframes rlAtmen { 0%,100% { opacity:.65; } 50% { opacity:1; } }
+    #raumDialog { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); width:min(580px,92vw); z-index:14; display:none;
+      background:rgba(16,13,10,.88); border:1px solid rgba(217,185,120,.32); border-radius:4px; padding:16px 20px 12px;
+      color:#F1EEE7; font-family:"IBM Plex Sans",system-ui,sans-serif; box-shadow:0 12px 40px rgba(0,0,0,.45); box-sizing:border-box; }
+    #raumDialog .rd-kicker { font:500 11px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:#D9B978; margin-bottom:8px; }
+    #raumDialog .rd-frage { font-size:1.3rem; line-height:1.25; font-weight:600; }
+    #raumDialog .rd-unter { color:#CFC6B4; margin-top:6px; font-size:.96rem; line-height:1.45; }
+    #raumDialog .rd-antwort { margin-top:10px; font-size:1.04rem; line-height:1.5; }
+    #raumDialog .rd-antwort .rd-du { display:block; color:#9C927F; font-size:.9rem; margin-bottom:4px; }
+    #raumDialog .rd-eingabe { display:flex; gap:10px; margin-top:14px; align-items:flex-end; }
+    #raumDialog .rd-eingabe input { flex:1; min-width:0; font:inherit; font-size:1.05rem; background:transparent; color:#F1EEE7; border:0;
+      border-bottom:1px solid rgba(241,238,231,.55); border-radius:0; padding:8px 2px; outline:none; }
+    #raumDialog .rd-eingabe button { background:#D9B978; color:#16120c; border:0; border-radius:3px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; }
+    #raumDialog .rd-fuss { margin-top:12px; display:flex; gap:18px; flex-wrap:wrap; justify-content:space-between; align-items:baseline; font-size:.86rem; color:#9C927F; }
+    #raumDialog .rd-links { display:flex; gap:18px; flex-wrap:wrap; }
+    #raumDialog .rd-link { background:none; border:0; color:#CFC6B4; text-decoration:underline; text-underline-offset:4px; cursor:pointer; font:inherit; padding:0; }
+    #raumDialog .rd-steuer { margin-top:10px; font:400 11px "IBM Plex Mono",monospace; letter-spacing:.1em; text-transform:uppercase; color:#7f7666; }
+    #raumDialog .rd-denkt::after { content:''; display:inline-block; width:1.2em; text-align:left; animation:rdPunkte 1.2s steps(4) infinite; }
+    @keyframes rdPunkte { 0% { content:''; } 25% { content:'.'; } 50% { content:'..'; } 75% { content:'...'; } }
+    @media (max-width:640px) {
+      #raumLeiste { top:8px; }
+      #raumLeiste .rl-schritte { gap:4px 12px; font-size:10px; }
+      #raumLeiste .rl-leitung { font-size:9px; margin-top:4px; }
+      #raumDialog { bottom:8px; width:95vw; padding:12px 14px 9px; }
+      #raumDialog .rd-frage { font-size:1.08rem; }
+      #raumDialog .rd-unter { font-size:.84rem; line-height:1.38; }
+      #raumDialog .rd-antwort { font-size:.95rem; }
+      #raumDialog .rd-fuss { margin-top:9px; }
+      #raumDialog .rd-steuer { font-size:9px; }
+    }`;
+  document.head.appendChild(stil);
+  const dlg = document.createElement('div');
+  dlg.id = 'raumDialog';
+  dlg.innerHTML = '<div class="rd-kicker"></div><div class="rd-frage"></div><div class="rd-unter"></div><div class="rd-antwort"></div>'
+    + '<form class="rd-eingabe"><input type="text" maxlength="200" autocomplete="off" enterkeyhint="send"><button type="submit">Los</button></form>'
+    + '<div class="rd-fuss"><div class="rd-links"></div><button type="button" class="rd-link rd-zurueck">Zurück in die Werkstatt</button></div><div class="rd-steuer"></div>';
+  document.body.appendChild(dlg);
+  const D = {
+    kicker: dlg.querySelector('.rd-kicker'), frage: dlg.querySelector('.rd-frage'), unter: dlg.querySelector('.rd-unter'),
+    antwort: dlg.querySelector('.rd-antwort'), form: dlg.querySelector('.rd-eingabe'), input: dlg.querySelector('.rd-eingabe input'),
+    knopf: dlg.querySelector('.rd-eingabe button'), links: dlg.querySelector('.rd-links'), zurueck: dlg.querySelector('.rd-zurueck'),
+    steuer: dlg.querySelector('.rd-steuer'), fn: null
+  };
+  D.steuer.textContent = window.__handy ? 'Wischen: umschauen · Tippen: hingehen oder wählen' : 'Ziehen: umschauen · WASD oder Pfeile: gehen · Klick auf den Boden: hingehen';
+  // Tasten im Feld gehören dem Feld, nicht dem Raum
+  for (const t of ['keydown', 'keyup']) dlg.addEventListener(t, e => { if (e.key !== 'Escape') e.stopPropagation(); });
+  for (const t of ['pointerdown', 'pointerup', 'click']) dlg.addEventListener(t, e => e.stopPropagation());
+  D.form.addEventListener('submit', e => {
+    e.preventDefault();
+    const t = D.input.value.trim().slice(0, 200);
+    if (!t) { D.input.focus(); return; }
+    if (D.fn) D.fn(t);
+  });
+  D.zurueck.addEventListener('click', e => { e.stopPropagation(); raumVerlassen(); });
+  function zeige(o) {
+    D.kicker.textContent = o.kicker || 'Das zwölfte Stück';
+    D.kicker.classList.toggle('rd-denkt', !!o.denkt);
+    D.frage.textContent = o.frage || ''; D.frage.style.display = o.frage ? '' : 'none';
+    D.unter.textContent = o.unter || ''; D.unter.style.display = o.unter ? '' : 'none';
+    D.antwort.replaceChildren();
+    if (o.du) { const s = document.createElement('span'); s.className = 'rd-du'; s.textContent = 'Du: ' + o.du; D.antwort.append(s); }
+    if (o.antwort) D.antwort.append(document.createTextNode(o.antwort));
+    D.antwort.style.display = o.antwort || o.du ? '' : 'none';
+    if (o.eingabe) {
+      D.form.style.display = 'flex';
+      D.input.value = ''; D.input.placeholder = o.eingabe.platz || '';
+      D.knopf.textContent = o.eingabe.knopf || 'Los';
+      D.fn = o.eingabe.fn;
+      if (!window.__handy && o.eingabe.fokus !== false) setTimeout(() => D.input.focus(), 80);
+    } else { D.form.style.display = 'none'; D.fn = null; }
+    D.links.replaceChildren(...(o.links || []).map(l => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'rd-link'; b.textContent = l.text;
+      b.addEventListener('click', e => { e.stopPropagation(); l.fn(); }); return b;
+    }));
+    dlg.style.display = 'block';
+  }
+
+  // ------------------------------------------------------------- Der Ablauf
+  function zeigeFrage(hinweis) {
+    rs.phase = 'frage'; schrittSetzen(1);
+    zeige({
+      kicker: raumLive() ? 'Das zwölfte Stück · live' : 'Das zwölfte Stück · Vorschau',
+      frage: 'Die Zukunft von was interessiert dich?',
+      unter: 'Ein Beruf, ein Ding, eine Tätigkeit, ein Ort. Der Raum spielt damit „100 Ways Anything Could Be Different in the Future“, ein Spiel des Institute for the Future: Erst schreibt er auf, was dort heute als selbstverständlich gilt. Dann dreht er die Annahmen um, auf die sich alle verlassen. Vorhersagen will er nichts, er macht Annahmen sichtbar.',
+      antwort: hinweis || '',
+      eingabe: { platz: 'Pflege, das Sofa, Einkaufen, Fußball …', knopf: 'Los', fn: themaLos }
+    });
+  }
+  function themaLos(t) {
+    raumLeeren();
+    rs.thema = saeubern(t, 80); rs.titel = ''; rs.modell = ''; rs.kein = ''; rs.fehler = '';
+    rs.live = raumLive(); rs.stromFertig = false; rs.phase = 'sammeln';
+    schrittSetzen(2);
+    D.input.blur();
+    zeige({ kicker: 'Der Raum schreibt', denkt: true, unter: (rs.live ? 'Was rund um „' + rs.thema + '“ heute selbstverständlich ist.' : 'Noch nicht verbunden, darum ein Beispiel zum Sofa. Live schreibt der Raum zu deinem Thema.') + ' Geh herum und lies. Wenn alles da ist, geh in die Mitte.', links: [{ text: 'Anderes Thema', fn: () => { rs.anfrage++; raumLeeren(); zeigeFrage(); } }] });
+    umkehrenHolen(rs.thema);
+  }
+  // Der Strom vom Zwischendienst: eine Zeile je Satz
+  const zeileLesen = zeile => {
+    const m = String(zeile).trim().match(/^[\s\-*•>]*\**([MTHUXF])\**\s*:\s*\**(.*)$/);
+    if (!m) return;
+    const art = m[1], rest = m[2].replace(/\*+/g, '').trim();
+    if (art === 'M') rs.modell = rest.trim();
+    else if (art === 'T') rs.titel = saeubern(rest, 40);
+    else if (art === 'H') { if (rs.karten.length < MAX_KARTEN && rest.trim()) karteKommt(saeubern(rest, 150)); }
+    else if (art === 'U') {
+      const u = rest.match(/^\(?(\d+)\)?\s*[|:.,]\s*(.+)$/);
+      if (!u) return;
+      const k = rs.karten[+u[1] - 1];
+      if (k && !k.umkehr && rs.umkehr.length < MAX_UMKEHR) { k.umkehr = saeubern(u[2], 170); rs.umkehr.push(k); }
+    } else if (art === 'X') rs.kein = saeubern(rest, 200);
+    else if (art === 'F') rs.fehler = rest;
+  };
+  function umkehrenHolen(thema) {
+    const nr = ++rs.anfrage;
+    rs.t0 = performance.now(); rs.laeuft = true;
+    const lesen = z => { if (nr === rs.anfrage) zeileLesen(z); };
+    const fertig = ok => { if (nr !== rs.anfrage) return; rs.laeuft = false; rs.ms = performance.now() - rs.t0; rs.stromFertig = true; rs.stromOk = ok; };
+    if (!rs.live) { beispielStrom(lesen, fertig, nr); return; }
+    const ctrl = new AbortController();
+    const uhr = setTimeout(() => ctrl.abort(), 90000);
+    fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ schritt: 'umkehren', thema }), signal: ctrl.signal })
+      .then(async r => {
+        if (!r.ok || !r.body) throw new Error('status ' + r.status);
+        const leser = r.body.getReader(), dec = new TextDecoder();
+        let puffer = '';
+        while (true) {
+          const { done, value } = await leser.read();
+          if (done) break;
+          if (nr !== rs.anfrage) { try { leser.cancel(); } catch (e) {} return; }
+          puffer += dec.decode(value, { stream: true });
+          let i;
+          while ((i = puffer.indexOf('\n')) >= 0) { lesen(puffer.slice(0, i)); puffer = puffer.slice(i + 1); }
+        }
+        if (puffer.trim()) lesen(puffer);
+        fertig(true);
+      })
+      .catch(() => fertig(false))
+      .finally(() => clearTimeout(uhr));
+  }
+  // Ohne Verbindung: ein Beispiel zum Sofa, deutlich als Beispiel markiert
+  const BEISPIEL_H = ['Du kaufst ein Sofa, wenn du eins willst.', 'Du suchst die Möbel selbst aus.', 'Möbel gehören dir, sobald du sie bezahlt hast.', 'Ein Sofa hält zehn bis fünfzehn Jahre.', 'Du probierst das Sofa im Laden aus.', 'Der Händler bestimmt, was im Katalog steht.', 'Die Lieferung dauert mehrere Wochen.', 'Du trägst das Sofa selbst in den dritten Stock.', 'Alte Möbel landen beim Sperrmüll.', 'Der Schreiner baut, was der Kunde bestellt.', 'Du misst dein Zimmer mit dem Zollstock aus.', 'Möbel stehen dort, wo sie einmal hingestellt wurden.', 'Ein Möbelstück macht genau eine Sache.', 'Du bezahlst einmal beim Kauf.', 'Die Farbe wählst du aus zwölf Stoffmustern.', 'Beim Umzug nimmst du deine Möbel mit.', 'Wer wenig Geld hat, kauft gebraucht.', 'Die Aufbauanleitung hat keine Worte, nur Bilder.', 'Das Sofa steht vor dem Fernseher.', 'Möbelhäuser liegen am Stadtrand.', 'Du entscheidest nach Aussehen und Preis.', 'Die Möbel wissen nichts über dich.', 'Kaputte Möbel wirfst du weg.', 'Gäste sitzen auf dem Sofa, du auf dem Stuhl.', 'Ein Schrank wird einmal gebaut und bleibt so.'];
+  const BEISPIEL_U = [[1, 'Das Sofa ist unterwegs, bevor du weißt, dass du eins willst.'], [3, 'Möbel gehören dem Schreiner, du mietest das Sitzen.'], [6, 'Der Kunde bestimmt, was der Händler bauen lässt.'], [9, 'Alte Möbel sind mehr wert als neue.'], [10, 'Der Schreiner baut, bevor jemand bestellt, aus dem Holz, das gerade da ist.'], [16, 'Beim Umzug bleiben die Möbel, du ziehst in sie hinein.'], [25, 'Der Schrank wird jedes Jahr umgebaut.']];
+  const beispielStrom = (lesen, fertig, nr) => {
+    const zeilen = ['M: claude-opus-5-5', 'T: Beispiel: das Sofa'].concat(BEISPIEL_H.map(h => 'H: ' + h), BEISPIEL_U.map(u => 'U: ' + u[0] + ' | ' + u[1]));
+    let i = 0;
+    const weiter = () => {
+      if (nr !== rs.anfrage) return;
+      if (i >= zeilen.length) { fertig(true); return; }
+      lesen(zeilen[i++]);
+      setTimeout(weiter, i < 3 ? 1800 : 260);
+    };
+    setTimeout(weiter, 600);
+  };
+  // Wenn der Strom zu Ende ist und alle Zettel da sind
+  const sammelnPruefen = () => {
+    if (rs.phase !== 'sammeln' || !rs.stromFertig || rs.warte.length) return;
+    if (rs.kein) { raumLeeren(); zeigeFrage(rs.kein); return; }
+    if (rs.karten.length < 8 || rs.umkehr.length < 3) {
+      rs.phase = 'fehler';
+      zeige({ kicker: 'Der Raum', frage: rs.stromOk ? 'Das hat nicht ganz geklappt.' : 'Der Raum ist gerade nicht erreichbar.', unter: 'Die Stücke im Gang sind trotzdem alle da.', links: [{ text: 'Noch einmal', fn: () => themaLos(rs.thema) }, { text: 'Anderes Thema', fn: () => { raumLeeren(); zeigeFrage(); } }] });
+      return;
+    }
+    rs.phase = 'bereit';
+    zeige({ kicker: rs.karten.length + ' Sätze zu „' + (rs.live ? (rs.titel || rs.thema) : 'das Sofa, als Beispiel') + '“', frage: 'Alles da. Geh in die Mitte.', unter: 'Unter dem Licht dreht sich deine Welt um.' + (window.__handy ? ' Tipp auf den Kreis am Boden.' : '') });
+    if (Math.hypot(camera.position.x - RO.x, camera.position.z - RO.z) < R_MITTE) bald(1.2, ordnen);
+  };
+
+  // ------------------------------------------------------------- Die Mitte dreht um
+  const SLOTS = n => Array.from({ length: n }, (_, i) => THREE.MathUtils.degToRad(n === 1 ? 180 : 40 + i * 280 / (n - 1)));
+  function ordnen() {
+    if (rs.phase !== 'bereit') return;
+    rs.phase = 'ordnen'; schrittSetzen(3);
+    zeige({ kicker: 'Der Raum dreht um', unter: 'Die meisten Sätze bleiben, wie sie sind. ' + ZAHLWORT[rs.umkehr.length] + ' drehen sich um.' });
+    wirbel.updateMatrixWorld(true);
+    // Was nicht umgedreht wird, zerfällt zu Boden
+    for (const k of rs.karten) {
+      if (k.umkehr) continue;
+      k.modus = 'weg'; k.ziel = 0;
+      strom(12, o => kartenPunkt(k, o), o => { k.g.getWorldPosition(o); o.y = RO.y + 0.05; return o.add(_v.set((Math.random() - 0.5) * 1.4, 0, (Math.random() - 0.5) * 1.4)); }, Math.random() * 0.5, 1.5);
+    }
+    // Die umgedrehten fliegen an die Wand, der Reihe nach um den Raum
+    const liste = rs.umkehr.map(k => { raumGruppe.attach(k.g); return { k, a: Math.atan2(k.g.position.x, k.g.position.z) }; });
+    liste.sort((p, q) => ((p.a + Math.PI * 2) % (Math.PI * 2)) - ((q.a + Math.PI * 2) % (Math.PI * 2)));
+    const slots = SLOTS(liste.length);
+    liste.forEach(({ k }, j) => {
+      const a = slots[j];
+      k.slot = a;
+      k.schein = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.8), new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
+      k.schein.renderOrder = -1;
+      k.schein.position.set(Math.sin(a) * (R_WAND - 0.08), TAFEL_Y + 0.1, Math.cos(a) * (R_WAND - 0.08)); k.schein.rotation.y = a + Math.PI;
+      raumGruppe.add(k.schein);
+      k.modus = 'flug';
+      const e = new THREE.Euler().setFromQuaternion(k.g.quaternion, 'YXZ');
+      k.flug = { von: k.g.position.clone(), vonYaw: e.y, vonX: e.x, vonZ: e.z, nach: new THREE.Vector3(Math.sin(a) * R_TAFEL, TAFEL_Y, Math.cos(a) * R_TAFEL), nachYaw: a + Math.PI, t0: rz + 0.9 + j * 0.22, dauer: 2.1, lift: 0.5 + Math.random() * 0.5, vonS: k.g.scale.x };
+    });
+    const angekommen = 0.9 + (liste.length - 1) * 0.22 + 2.1 + 0.3;
+    liste.forEach(({ k }, j) => bald(angekommen + j * 0.55, () => umdrehen(k)));
+    bald(angekommen + liste.length * 0.55 + 0.9, umgedreht);
+    ringBlitz = 1;
+  }
+  let ringBlitz = 0;
+  function umdrehen(k) {
+    const b = hintenBlatt(k.umkehr);
+    k.hM.map = b.tex; k.hM.color.set(0xffffff); k.hM.needsUpdate = true;
+    k.hMesh.geometry.dispose(); k.hMesh.geometry = new THREE.PlaneGeometry(KARTE_B, KARTE_B / b.aspect);
+    k.dreh = { t0: rz, dauer: 0.9, von: k.g.rotation.y, nach: k.g.rotation.y + Math.PI };
+    strom(26, o => kartenPunkt(k, o), o => kartenPunkt(k, o).add(_v.set(-Math.sin(k.slot) * 0.8, (Math.random() - 0.3) * 0.8, -Math.cos(k.slot) * 0.8)), 0.2, 0.8);
+  }
+  function umgedreht() {
+    rs.phase = 'umgedreht'; schrittSetzen(3);
+    zeigeUmgedreht();
+  }
+  function zeigeUmgedreht(extra) {
+    const n = rs.umkehr.length;
+    zeige(Object.assign({
+      kicker: ZAHLWORT[n] + ' Selbstverständlichkeiten, umgedreht',
+      frage: 'Klick eine Tafel an.',
+      unter: 'Sie hängen rundum an der Wand. Der Raum sucht dann im Netz, ob es das irgendwo schon gibt. Oder rede mit ihm weiter.',
+      eingabe: rs.zuege < MAX_ZUEGE ? { platz: 'Was hieße das für dich? Frag den Raum …', knopf: 'Senden', fn: frageSchicken, fokus: false } : null,
+      links: [{ text: 'Neues Thema', fn: () => { raumLeeren(); zeigeFrage(); } }].concat(gs.stueck ? [{ text: 'Als Bild sichern', fn: bildSichern }] : [])
+    }, extra || {}));
+  }
+
+  // ------------------------------------------------------------- Der Keim
+  const keimBlatt = (k, x) => {
+    if (x === 'sucht') return blatt([{ t: 'DER RAUM SUCHT IM NETZ', f: MONO_(24), c: PAL.cAccent, lh: 34, mono: true }, { t: 'Gibt es das irgendwo schon?', f: SANS_(400, 38), c: PAL.cInk, lh: 50, vor: 8 }], { w: 900 });
+    if (!rs.live) return blatt([{ t: 'BEISPIEL · NOCH NICHT LIVE', f: MONO_(24), c: PAL.cSoft, lh: 34, mono: true }, { t: 'Hier steht live ein echter Keim aus dem Netz, mit Quelle und Datum. Oder der Satz, dass es noch nichts gibt.', f: SANS_(400, 36), c: PAL.cInk, lh: 48, vor: 8 }], { w: 900 });
+    if (!x) return blatt([{ t: 'NOCH KEIN KEIM GEFUNDEN', f: MONO_(24), c: PAL.cSoft, lh: 34, mono: true }, { t: 'Dazu findet der Raum heute nichts. Vielleicht bist du früh dran.', f: SANS_(400, 38), c: PAL.cInk, lh: 50, vor: 8 }], { w: 900 });
+    return blatt([
+      { t: ('Schon da · ' + [x.quelle, x.datum].filter(Boolean).join(' · ')).toUpperCase(), f: MONO_(24), c: PAL.cAccent, lh: 34, mono: true },
+      { t: x.titel, f: SANS_(600, 40), c: PAL.cInk, lh: 52, vor: 10 },
+      { t: x.satz, f: SANS_(400, 34), c: PAL.cInk, lh: 46, vor: 8 },
+      { t: (window.__handy ? 'TIPPEN' : 'KLICK') + ' · QUELLE ÖFFNEN', f: MONO_(22), c: PAL.cSoft, lh: 32, vor: 16, mono: true }
+    ], { w: 900 });
+  };
+  const keimZeigen = (k, x) => {
+    const b = keimBlatt(k, x);
+    if (!k.keimMesh) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, fog: false, toneMapped: false });
+      k.keimMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      k.keimMesh.userData.karte = k; k.keimMesh.userData.keim = true;
+      raumGruppe.add(k.keimMesh);
+      k.keimK = 0;
+    }
+    const m = k.keimMesh;
+    if (m.material.map) m.material.map.dispose();
+    m.material.map = b.tex; m.material.needsUpdate = true;
+    const w = 1.6, h = w / b.aspect;
+    m.geometry.dispose(); m.geometry = new THREE.PlaneGeometry(w, h);
+    const tafelH = k.hMesh.geometry.parameters.height * TAFEL_S;
+    const r = R_TAFEL - 0.04;
+    m.position.set(Math.sin(k.slot) * r, TAFEL_Y - tafelH / 2 - 0.1 - h / 2, Math.cos(k.slot) * r);
+    m.rotation.set(0, k.slot + Math.PI, 0);
+  };
+  function keimSuchen(k) {
+    if (rs.sucht) { zeigeUmgedreht({ antwort: 'Der Raum sucht noch zu der anderen Tafel. Einen Moment.' }); return; }
+    if (k.keimFertig) { if (k.keim && k.keim.url) window.open(k.keim.url, '_blank', 'noopener'); return; }
+    rs.sucht = k; rs.gewaehlt = k; schrittSetzen(4);
+    k.keimStatus = 'sucht';
+    keimZeigen(k, 'sucht');
+    strom(40, o => o.copy(W_(KERN.x, KERN.y, KERN.z)), o => kartenPunkt(k, o), 0, 1.1);
+    rs.t0 = performance.now(); rs.laeuft = true;
+    const fertig = x => {
+      rs.laeuft = false; rs.ms = performance.now() - rs.t0; rs.sucht = null;
+      k.keimFertig = true; k.keim = x || null;
+      keimZeigen(k, k.keim);
+      gs.stueck = { heute: k.text, umkehrung: k.umkehr, keim: k.keim, thema: rs.thema }; gs.phase = 'fertig';
+      tuerZeigtStueck();
+      if (k.keim) zeigeUmgedreht({
+        kicker: ('Schon da · ' + [k.keim.quelle, k.keim.datum].filter(Boolean).join(' · ')),
+        frage: k.keim.titel, unter: k.keim.satz,
+        links: [{ text: 'Quelle öffnen', fn: () => window.open(k.keim.url, '_blank', 'noopener') }, { text: 'Neues Thema', fn: () => { raumLeeren(); zeigeFrage(); } }, { text: 'Als Bild sichern', fn: bildSichern }]
+      });
+      else zeigeUmgedreht({ frage: rs.live ? 'Dazu findet der Raum heute nichts.' : 'Hier steht live der Keim.', unter: rs.live ? 'Vielleicht bist du früh dran. Klick eine andere Tafel an oder rede mit dem Raum weiter.' : 'Ein echter Fund aus dem Netz, mit Quelle und Datum. Oder der Satz, dass es noch nichts gibt.' });
+    };
+    if (!rs.live) { setTimeout(() => fertig(null), 2600); return; }
+    raumAnfrage('keim', { thema: rs.thema, heute: k.text, umkehrung: k.umkehr }, 60000).then(a => { if (a && a.modell) rs.modell = a.modell; fertig(a && a.keim); });
+  }
+  const raumAnfrage = (schritt, k, ms) => {
+    const ctrl = new AbortController();
+    const uhr = setTimeout(() => ctrl.abort(), ms);
+    return fetch(RAUM_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ schritt }, k)), signal: ctrl.signal })
+      .then(r => r.ok ? r.json() : null).catch(() => null).finally(() => clearTimeout(uhr));
+  };
+
+  // ------------------------------------------------------------- Weiterreden
+  function frageSchicken(t) {
+    if (rs.zuege >= MAX_ZUEGE) return;
+    rs.zuege++;
+    rs.verlauf.push({ wer: 'besucher', text: t });
+    zeigeUmgedreht({ kicker: 'Der Raum denkt', denkt: true, frage: '', unter: '', du: t, eingabe: null });
+    rs.t0 = performance.now(); rs.laeuft = true;
+    const k = rs.gewaehlt;
+    const antwortDa = text => {
+      rs.laeuft = false; rs.ms = performance.now() - rs.t0;
+      rs.verlauf.push({ wer: 'raum', text });
+      const genug = rs.zuege >= MAX_ZUEGE;
+      zeigeUmgedreht({ kicker: 'Der Raum', frage: '', unter: genug ? 'Genug für heute. Der Raum hat seine Züge gemacht.' : '', du: t, antwort: text, eingabe: genug ? null : { platz: 'Weiter …', knopf: 'Senden', fn: frageSchicken } });
+    };
+    if (!rs.live) { setTimeout(() => antwortDa('Hier antwortet live das Modell, kurz und mit einer Frage zurück. Es kennt dein Thema, die Umkehrungen und den Keim.'), 1400); return; }
+    raumAnfrage('gespraech', {
+      thema: rs.thema, verlauf: rs.verlauf.slice(-10),
+      paare: rs.umkehr.map(x => ({ heute: x.text, umkehrung: x.umkehr })),
+      gewaehlt: k ? { heute: k.text, umkehrung: k.umkehr } : null,
+      keim: k && k.keim ? k.keim : null
+    }, 45000).then(a => {
+      if (a && a.modell) rs.modell = a.modell;
+      antwortDa(a && a.antwort ? a.antwort : 'Der Raum ist gerade nicht erreichbar.');
+    });
+  }
+
+  // ------------------------------------------------------------- Das Stück an der Tür im Gang
+  const tuerStueckTextur = st => canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#100d0a'; ctx.fillRect(0, 0, w, h);
+    const heute = new Date();
+    const datum = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
+    const pad = 60, maxW = w - pad * 2;
+    ctx.textBaseline = 'top';
+    let y = 150;
+    const schreib = (t, f, c, lh, vor, mono) => {
+      if (!t) return;
+      y += vor || 0; ctx.font = f; ctx.fillStyle = c;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = mono ? '3px' : '0px';
+      for (const z of wrapLines(ctx, t, maxW)) { ctx.fillText(z, pad, y); y += lh; }
+    };
+    schreib('DAS ZWÖLFTE STÜCK · ' + datum, MONO_(24), '#D9B978', 34, 0, true);
+    schreib(String(st.thema || '').toUpperCase(), MONO_(24), '#8f8470', 34, 6, true);
+    schreib('Heute gilt: ' + st.heute, SANS_(400, 32), '#a89c86', 44, 40);
+    schreib(st.umkehrung, SANS_(600, 50), '#F4EBD8', 64, 28);
+    if (st.keim && st.keim.titel) { schreib('SCHON DA', MONO_(22), '#D9B978', 32, 36, true); schreib(st.keim.titel, SANS_(400, 30), '#d8cdb8', 40, 4); }
+    ctx.font = MONO_(26); ctx.fillStyle = '#B49A62';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.textAlign = 'center';
+    ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · EINTRETEN', w / 2, h * 0.86);
+  }, 760, 1230);
+  let tuerStueckTex = null;
+  const tuerZeigtStueck = () => {
+    if (!gs.stueck) return;
+    if (tuerStueckTex) tuerStueckTex.dispose();
+    tuerStueckTex = tuerStueckTextur(gs.stueck);
+    rahmenPanel.imgMat.map = tuerStueckTex; rahmenPanel.imgMat.needsUpdate = true;
+  };
+  const bildSichern = () => {
+    if (!tuerStueckTex) return;
+    const l = document.createElement('a');
+    l.href = tuerStueckTex.image.toDataURL('image/png');
+    l.download = 'Das zwoelfte Stueck.png';
+    document.body.appendChild(l); l.click(); l.remove();
+  };
+
+  // ------------------------------------------------------------- Aufräumen
+  const karteWeg = k => {
+    if (k.g.parent) k.g.parent.remove(k.g);
+    k.vMesh.geometry.dispose(); k.hMesh.geometry.dispose();
+    if (k.vM.map) k.vM.map.dispose(); if (k.hM.map) k.hM.map.dispose();
+    k.vM.dispose(); k.hM.dispose();
+    if (k.schein) { raumGruppe.remove(k.schein); k.schein.geometry.dispose(); k.schein.material.dispose(); }
+    if (k.keimMesh) { raumGruppe.remove(k.keimMesh); k.keimMesh.geometry.dispose(); if (k.keimMesh.material.map) k.keimMesh.material.map.dispose(); k.keimMesh.material.dispose(); }
+  };
+  function raumLeeren() {
+    rs.anfrage++;
+    for (const k of rs.karten) {
+      if (k.modus === 'weg' && k.k < 0.01) { karteWeg(k); continue; }
+      if (k.g.visible) strom(8, o => kartenPunkt(k, o), o => { k.g.getWorldPosition(o); o.y = RO.y + 0.05; return o; }, Math.random() * 0.3, 1.2);
+      karteWeg(k);
+    }
+    rs.karten = []; rs.umkehr = []; rs.warte = []; rs.laeuft = false; rs.stromFertig = false; rs.sucht = null; rs.gewaehlt = null;
+    rs.verlauf = []; rs.zuege = 0;
+    wirbel.rotation.y = 0;
+  }
+
+  // ------------------------------------------------------------- Hinein und hinaus
+  const blickAuf = (p, b) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p, b, HOCH));
+  const kameraSetzen = (p, b) => { camera.position.copy(p); camera.quaternion.copy(blickAuf(p, b)); };
+  // Im Raum ist die Maus frei, damit man klicken und schreiben kann
+  controls.addEventListener('unlock', () => { if (raumDrinnen || raumWechsel) { paused = false; resume.style.display = 'none'; } });
+  function raumBetreten() {
+    if (!HOLEN || !raumWach || raumDrinnen || raumWechsel || !unlocked) return;
+    raumWechsel = true;
+    pulsRahmen(1.2);
+    const p = new THREE.Vector3(RX, EYE, HALL.zEnd + 0.7);
+    const dauer = 0.9 + Math.min(1.4, camera.position.distanceTo(p) / 14);
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, new THREE.Vector3(RX, EYE - 0.1, HALL.zEnd - 2)), t: 0, dauer };
+    vel.set(0, 0, 0);
+    for (const k in keys) keys[k] = false;
+    actionEl.style.opacity = 0; lastHud = '';
+    setTimeout(() => { blende.style.opacity = 1; }, Math.max(0, dauer * 1000 - 450));
+    setTimeout(() => {
+      raumDrinnen = true; window.__raumDrinnen = true;
+      try { if (controls.isLocked) controls.unlock(); } catch (e) {}
+      holFlug = null;
+      raumGruppe.visible = true;
+      const mitte = W_(0, 1.55, 0), ziel = W_(START.x, START.y, START.z);
+      kameraSetzen(W_(START.x, START.y + 0.35, START.z + 1.2), mitte);
+      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: ziel, zielQ: blickAuf(ziel, mitte), t: 0, dauer: 1.5, hoehe: ziel.y };
+      document.getElementById('aim').style.display = 'none';
+      document.getElementById('hint').style.opacity = 0;
+      fragKnopf.style.display = 'none';
+      leitungSetzen(-1);
+      leiste.style.display = 'block';
+      kernWolke();
+      blende.style.opacity = 0;
+      raumWechsel = false;
+      setTimeout(() => {
+        if (!raumDrinnen) return;
+        if (rs.phase === 'frage' || rs.phase === 'fehler' || !rs.karten.length) zeigeFrage();
+        else if (rs.phase === 'umgedreht') zeigeUmgedreht();
+        else if (rs.phase === 'bereit') { rs.phase = 'sammeln'; sammelnPruefen(); }
+        else dlg.style.display = 'block';
+      }, 700);
+    }, dauer * 1000 + 120);
+  }
+  function raumVerlassen() {
+    if (!raumDrinnen || raumWechsel) return;
+    raumWechsel = true;
+    dlg.style.display = 'none'; leiste.style.display = 'none';
+    D.input.blur();
+    document.body.style.cursor = '';
+    // Am Rechner gleich wieder die Maus fangen: Das geht nur direkt im Klick
+    if (!noLockMode && !window.__handy) { try { controls.lock(); } catch (e) {} }
+    blende.style.opacity = 1;
+    setTimeout(() => {
+      raumDrinnen = false; window.__raumDrinnen = false;
+      raumVerlassenUm = rz;
+      raumGruppe.visible = false;
+      holFlug = null; rs.gang = null;
+      holSp = []; holMesh.count = 0; holMesh.visible = false;
+      kameraSetzen(new THREE.Vector3(RX + 0.6, EYE, HALL.zEnd + 3.4), new THREE.Vector3(RX + 0.3, EYE - 0.05, HALL.zEnd));
+      document.getElementById('aim').style.display = 'block';
+      if (window.__handy) fragKnopf.style.display = 'block';
+      blende.style.opacity = 0;
+      raumWechsel = false;
+    }, 600);
+  }
+  addEventListener('keydown', e => { if (raumDrinnen && e.key === 'Escape') raumVerlassen(); });
+
+  // ------------------------------------------------------------- Zeigen, Ziehen, Tippen im Raum
+  const rp = { unten: false, x: 0, y: 0, weg: 0, touch: false };
+  const raumZiele = () => {
+    const z = [ausgang];
+    for (const k of rs.umkehr) { if (k.klickbar) z.push(k.hMesh, k.vMesh); if (k.keimMesh && k.keimFertig && k.keim && k.keim.url) z.push(k.keimMesh); }
+    return z;
+  };
+  const strahl = (x, y) => { raycaster.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera); return raycaster; };
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (!raumDrinnen || raumWechsel || e.button !== 0) return;
+    rp.unten = true; rp.x = e.clientX; rp.y = e.clientY; rp.weg = 0; rp.touch = e.pointerType === 'touch';
+  });
+  addEventListener('pointermove', e => {
+    if (!raumDrinnen) return;
+    if (rp.unten) {
+      const dx = e.clientX - rp.x, dy = e.clientY - rp.y;
+      rp.weg += Math.abs(dx) + Math.abs(dy); rp.x = e.clientX; rp.y = e.clientY;
+      if (rp.weg < 4) return;
+      const empf = rp.touch ? 0.0024 : 0.0034;
+      const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      eu.y -= dx * empf; eu.x = THREE.MathUtils.clamp(eu.x - dy * empf, -1.2, 1.2); eu.z = 0;
+      camera.quaternion.setFromEuler(eu);
+      holFlug = null;
+      return;
+    }
+    if (rp.touch) return;
+    const hit = strahl(e.clientX, e.clientY).intersectObjects(raumZiele(), false)[0];
+    document.body.style.cursor = hit && hit.distance < 14 ? 'pointer' : '';
+  });
+  addEventListener('pointerup', e => {
+    if (!raumDrinnen || !rp.unten) return;
+    rp.unten = false;
+    if (rp.weg > (rp.touch ? 16 : 6) || raumWechsel) return;
+    const r = strahl(e.clientX, e.clientY);
+    const hit = r.intersectObjects(raumZiele(), false)[0];
+    if (hit && hit.distance < 14) {
+      if (hit.object === ausgang) { raumVerlassen(); return; }
+      const k = hit.object.userData.karte;
+      if (hit.object.userData.keim) { if (k.keim && k.keim.url) window.open(k.keim.url, '_blank', 'noopener'); return; }
+      if (k) keimSuchen(k);
+      return;
+    }
+    // Boden: dorthin gehen, die Blickrichtung bleibt
+    if (r.ray.direction.y > -0.02) return;
+    const t = (RO.y - r.ray.origin.y) / r.ray.direction.y;
+    const ziel = r.ray.origin.clone().addScaledVector(r.ray.direction, t).sub(RO);
+    ziel.y = 0;
+    if (ziel.length() > R_GEHEN) ziel.setLength(R_GEHEN);
+    const von = camera.position.clone().sub(RO); von.y = 0;
+    const weite = ziel.distanceTo(von);
+    if (weite < 0.3) return;
+    rs.gang = { von, nach: ziel, t: 0, dauer: 0.5 + weite / 3.2 };
+    window.__tippZiel = ziel.clone().add(RO);
+  });
+
+  // ------------------------------------------------------------- Jeder Moment im Raum
+  const _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _rt = new THREE.Vector3();
+  const raumTick = dt => {
+    if (!raumGruppe.visible) return;
+    // Gehen mit Tasten, am Boden bleiben, im Kreis bleiben
+    if (raumDrinnen && !raumWechsel && !holFlug) {
+      const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+      const iz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      const dreh = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
+      if (dreh) { const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); eu.y += dreh * 1.5 * dt; eu.z = 0; camera.quaternion.setFromEuler(eu); }
+      if (ix || iz) rs.gang = null;
+      vel.x = THREE.MathUtils.damp(vel.x, ix * 2.6, 9, dt);
+      vel.z = THREE.MathUtils.damp(vel.z, iz * 2.6, 9, dt);
+      const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+      _fw.set(-Math.sin(eu.y), 0, -Math.cos(eu.y)); _rt.set(Math.cos(eu.y), 0, -Math.sin(eu.y));
+      camera.position.addScaledVector(_rt, vel.x * dt).addScaledVector(_fw, vel.z * dt);
+      if (rs.gang) {
+        rs.gang.t += dt;
+        const s = easeInOut(Math.min(1, rs.gang.t / rs.gang.dauer));
+        camera.position.set(RO.x + THREE.MathUtils.lerp(rs.gang.von.x, rs.gang.nach.x, s), 0, RO.z + THREE.MathUtils.lerp(rs.gang.von.z, rs.gang.nach.z, s));
+        if (s >= 1) rs.gang = null;
+      }
+      _w.set(camera.position.x - RO.x, 0, camera.position.z - RO.z);
+      if (_w.length() > R_GEHEN) { _w.setLength(R_GEHEN); camera.position.x = RO.x + _w.x; camera.position.z = RO.z + _w.z; }
+      camera.position.y = RO.y + EYE;
+      if (rs.phase === 'bereit' && _w.length() < R_MITTE) ordnen();
+    }
+    if (rs.phase === 'sammeln' && rs.warte.length && rz >= rs.naechste) { naechsteKarteZeigen(); rs.naechste = rz + 0.32; }
+    sammelnPruefen();
+    // Das Licht in der Mitte arbeitet, solange das Modell schreibt
+    kernPuls = Math.max(0, kernPuls - dt * 2.2);
+    ringBlitz = Math.max(0, ringBlitz - dt * 0.7);
+    const atem = 0.5 + 0.5 * Math.sin(rz * (rs.laeuft ? 3.2 : 1.1));
+    kernMat.opacity = 0.32 + 0.2 * atem + (rs.laeuft ? 0.25 : 0) + 0.35 * kernPuls;
+    kern.scale.setScalar(2.0 + 0.3 * atem + 0.5 * kernPuls);
+    const bereit = rs.phase === 'bereit';
+    const rk = bereit ? 0.45 + 0.55 * Math.pow(Math.max(Math.sin(rz * 2.4), 0), 2) : rs.phase === 'umgedreht' || rs.phase === 'ordnen' ? 0.4 : 0.16;
+    ringMat.color.setRGB(1.0, 0.78, 0.45).multiplyScalar(rk + 1.2 * ringBlitz);
+    kernLicht.material.opacity = 0.14 + 0.1 * atem + (bereit ? 0.12 : 0);
+    if (rs.phase === 'sammeln' || rs.phase === 'bereit') wirbel.rotation.y += dt * 0.03;
+    // Zettel
+    for (const k of rs.karten) {
+      k.k += (k.ziel - k.k) * Math.min(1, dt * (k.ziel ? 2.2 : 3.2));
+      if (k.modus === 'wirbel') {
+        k.g.getWorldPosition(_w);
+        const dEff = Math.hypot(_w.x - camera.position.x, _w.z - camera.position.z) + 0.5 * Math.abs(_w.y - camera.position.y);
+        k.emph = THREE.MathUtils.damp(k.emph, THREE.MathUtils.clamp((4.4 - dEff) / 2.4, 0, 1), 5, dt);
+        k.g.position.y = k.homeY + Math.sin(rz * 0.4 + k.phase) * 0.12;
+        let yaw = k.baseYaw + Math.sin(rz * 0.17 + k.phase) * 0.06;
+        if (k.emph > 0.02) yaw = winkelLerp(yaw, Math.atan2(camera.position.x - _w.x, camera.position.z - _w.z) - wirbel.rotation.y, k.emph * 0.85);
+        k.g.rotation.set(k.tiltX * (1 - k.emph), yaw, k.tiltZ * (1 - k.emph));
+        k.g.scale.setScalar(1 + 0.16 * k.emph);
+        // Ganz nah verblasst ein Zettel, damit er nie das ganze Bild verdeckt
+        const nah = THREE.MathUtils.smoothstep(_w.distanceTo(camera.position), 0.7, 1.6);
+        k.vM.opacity = k.k * (0.6 + 0.4 * k.emph) * nah;
+        k.hM.opacity = k.k * 0.85 * nah;
+      } else if (k.modus === 'flug') {
+        const f = k.flug, s = THREE.MathUtils.clamp((rz - f.t0) / f.dauer, 0, 1);
+        if (s > 0) {
+          const e = easeInOut(s);
+          k.g.position.lerpVectors(f.von, f.nach, e); k.g.position.y += Math.sin(Math.PI * e) * f.lift;
+          k.g.rotation.set(f.vonX * (1 - e), winkelLerp(f.vonYaw, f.nachYaw, e), f.vonZ * (1 - e));
+          k.g.scale.setScalar(THREE.MathUtils.lerp(f.vonS, TAFEL_S, e));
+          k.vM.opacity = THREE.MathUtils.lerp(k.vM.opacity, 1, Math.min(1, dt * 3));
+          k.hM.opacity = k.vM.opacity;
+          if (k.schein) k.schein.material.opacity = 0.42 * e;
+        }
+        if (s >= 1) k.modus = 'tafel';
+      } else if (k.modus === 'tafel') {
+        if (k.dreh) {
+          const s = Math.min(1, (rz - k.dreh.t0) / k.dreh.dauer);
+          k.g.rotation.y = THREE.MathUtils.lerp(k.dreh.von, k.dreh.nach, easeInOut(s));
+          k.g.scale.setScalar(TAFEL_S * (1 + 0.08 * Math.sin(Math.PI * s)));
+          if (s >= 1) { k.dreh = null; k.klickbar = true; }
+        }
+        k.vM.opacity = 1; k.hM.opacity = 1;
+        if (k.schein) k.schein.material.opacity = 0.42 + (k === rs.gewaehlt ? 0.18 : 0) + (k.dreh ? 0.3 : 0);
+        if (k.keimMesh) { k.keimK += (1 - k.keimK) * Math.min(1, dt * 2); k.keimMesh.material.opacity = k.keimK * (k.keimStatus === 'sucht' && !k.keimFertig ? 0.75 + 0.25 * Math.sin(rz * 5) : 1); }
+      } else if (k.modus === 'weg') {
+        k.vM.opacity = k.k * 0.5; k.hM.opacity = k.k * 0.5;
+        k.g.position.y -= dt * 0.8 * (1 - k.k);
+        if (k.k < 0.01 && k.g.visible) k.g.visible = false;
+      }
+    }
+  };
+
+  sonderTicks.push(dt => {
+    // Fahrt zum Stück, zum Rahmen oder dorthin, wo man am Handy hingetippt hat
+    if (holFlug) {
+      holFlug.t += dt;
+      const s = easeInOut(Math.min(1, holFlug.t / holFlug.dauer));
+      camera.position.lerpVectors(holFlug.vonP, holFlug.zielP, s); camera.position.y = holFlug.hoehe ?? EYE;
+      camera.quaternion.slerpQuaternions(holFlug.vonQ, holFlug.zielQ, s);
+      if (s >= 1) holFlug = null;
+    }
+    if (window.__tippZiel) {
+      if (!tippRing) {
+        tippRing = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 40), new THREE.MeshBasicMaterial({ color: 0xf6ebd3, transparent: true, opacity: 0, depthWrite: false }));
+        tippRing.rotation.x = -Math.PI / 2; scene.add(tippRing);
+      }
+      tippRing.position.set(window.__tippZiel.x, window.__tippZiel.y + 0.02, window.__tippZiel.z);
+      tippRing.userData.t = 0; window.__tippZiel = null;
+    }
+    if (tippRing && tippRing.userData.t < 1.2) {
+      tippRing.userData.t += dt;
+      const u = tippRing.userData.t;
+      tippRing.material.opacity = 0.85 * (1 - THREE.MathUtils.smoothstep(u, 0.5, 1.2));
+      tippRing.scale.setScalar(1 + u * 0.35);
+    }
+    if (!HOLEN) return;
+    rz += dt;
+    for (let i = plan.length - 1; i >= 0; i--) if (rz >= plan[i].t) { const p = plan.splice(i, 1)[0]; p.fn(); }
+
+    // Der Rahmen ist nur da, wenn der Dienst da ist. Solange es baut, atmet er.
+    rahmenK += ((unlocked && raumWach ? 1 : 0) - rahmenK) * Math.min(1, dt * 1.5);
+    rahmenTick(dt);
+    raumTick(dt);
+    leisteTick();
+    // Wer im Gang auf die Tür zugeht, tritt ein
+    if (!raumDrinnen && !raumWechsel && raumWach && unlocked && !paused && !holFlug && !aussenAktiv && !kinoFilm && rz - raumVerlassenUm > 3
+      && Math.abs(camera.position.x - RX) < RW / 2 + 0.2 && camera.position.z - HALL.zEnd < 1.35 && camera.position.y > -10) raumBetreten();
+
+    // Stücke an der Wand leuchten auf, wenn sie gehen oder ankommen
+    for (const st of stations) {
+      if (!st.holBlitz) continue;
+      st.holBlitz = Math.max(0, st.holBlitz - dt * 0.8);
+      for (const m of st.haloMats) m.opacity = m.userData.maxOp * st.k * (0.72 + 2.4 * st.holBlitz);
+      for (const m of st.imgMats) m.color.setScalar(1 + 0.3 * st.holBlitz);
+    }
+    // Schrift und Tafeln
+    for (let i = texte.length - 1; i >= 0; i--) {
+      const t = texte[i];
+      t.k += (t.ziel - t.k) * Math.min(1, dt * (t.ziel ? t.tempo : 3.5));
+      t.mat.opacity = t.k * 0.97;
+      t.mesh.visible = t.k > 0.003;
+      if (t.weg && t.k < 0.004) {
+        let j = clickables.indexOf(t.mesh); if (j >= 0) clickables.splice(j, 1);
+        j = gazeTargets.indexOf(t.mesh); if (j >= 0) gazeTargets.splice(j, 1);
+        scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.map.dispose(); t.mat.dispose(); texte.splice(i, 1);
+      }
+    }
+    for (let i = tafeln.length - 1; i >= 0; i--) {
+      const t = tafeln[i];
+      t.k += (t.ziel - t.k) * Math.min(1, dt * (t.ziel ? 1.6 : 3.5));
+      for (const [m, f] of t.mats) m.opacity = f * t.k;
+      t.g.visible = t.k > 0.003;
+      t.g.position.y = Math.sin(rz * 0.8 + t.schwebe) * 0.025 * t.k;
+      if (t.weg && t.k < 0.004 && t.g.parent) {
+        for (const o of [t.bild, t.schild]) { const j = clickables.indexOf(o); if (j >= 0) clickables.splice(j, 1); }
+        scene.remove(t.g); t.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); t.mats.forEach(([m]) => m.dispose()); t.schild.material.map && t.schild.material.map.dispose();
+        tafeln.splice(i, 1);
+      }
+    }
+
+    // Splitter
+    if (!holSp.length) { if (holMesh.visible) { holMesh.visible = false; holMesh.count = 0; } return; }
+    let n = 0;
+    const lebend = [];
+    for (const sp of holSp) {
+      let hell = 0;
+      if (sp.modus === 'wolke') {
+        if (sp.ab >= 0 && rz >= sp.ab && sp.ziel) {
+          wolkenPunkt(sp, rz, sp.a);
+          if (sp.ziel.punkt) sp.ziel.punkt(sp.b); else if (sp.ziel.g) tafelPunkt(sp.ziel, sp.b); else textPunkt(sp.ziel, sp.b);
+          bogen(sp); sp.modus = 'flug'; sp.ein = false; sp.danach = ''; sp.t0 = rz;
+        } else {
+          hell = wolkenPunkt(sp, rz, _p) * 0.85;
+        }
+      }
+      if (sp.modus === 'flug') {
+        const s = (rz - sp.t0) / sp.dauer;
+        if (s >= 1) {
+          if (sp.danach === 'wolke') { sp.modus = 'wolke'; sp.a.copy(sp.b); sp.t0 = rz; lebend.push(sp); }
+          continue;
+        }
+        lebend.push(sp);
+        if (s <= 0) continue;
+        bez(sp.a, sp.c, sp.b, easeInOut(s), _p);
+        hell = (sp.ein ? THREE.MathUtils.smoothstep(s, 0, 0.1) : 1) * (sp.danach === 'wolke' ? 1 : 1 - THREE.MathUtils.smoothstep(s, 0.84, 1));
+      } else lebend.push(sp);
+      if (hell <= 0.004 || n >= HOL_N) continue;
+      _e.set(sp.rx + rz * sp.dr, sp.ry + rz * sp.dr * 0.7, 0); _q.setFromEuler(_e);
+      _s.set(sp.w, sp.h, 1);
+      _m.compose(_p, _q, _s);
+      holMesh.setMatrixAt(n, _m);
+      _c.copy(sp.farbe).multiplyScalar(hell * 1.4);
+      holMesh.setColorAt(n, _c);
+      n++;
+    }
+    holSp = lebend;
+    holMesh.count = n;
+    holMesh.instanceMatrix.needsUpdate = true;
+    if (holMesh.instanceColor) holMesh.instanceColor.needsUpdate = true;
+    holMesh.visible = n > 0;
+  });
+  // Zum Testen: window.__raum.betreten(), .thema('Pflege'), .mitte(), .tafel(0), .frage('…')
+  window.__raum = {
+    betreten: () => raumBetreten(), verlassen: () => raumVerlassen(),
+    phase: () => rs.phase, drinnen: () => raumDrinnen, live: () => raumLive(),
+    thema: t => themaLos(t),
+    mitte: () => { rs.gang = null; camera.position.set(RO.x, RO.y + EYE, RO.z + 0.2); },
+    stellen: (x, z, blickX = 0, blickZ = 0) => { rs.gang = null; holFlug = null; kameraSetzen(W_(x, EYE, z), W_(blickX, 1.7, blickZ)); },
+    tafel: i => { const k = rs.umkehr[i]; if (k && k.klickbar) keimSuchen(k); return !!(k && k.klickbar); },
+    frage: t => frageSchicken(t),
+    karten: () => rs.karten.length, umkehr: () => rs.umkehr.map(k => ({ heute: k.text, um: k.umkehr, klickbar: k.klickbar, slot: k.slot, keim: k.keimFertig ? (k.keim ? k.keim.titel : null) : undefined })),
+    dialog: () => ({ sichtbar: dlg.style.display !== 'none', kicker: D.kicker.textContent, frage: D.frage.textContent, unter: D.unter.textContent, antwort: D.antwort.textContent, eingabe: D.form.style.display !== 'none' }),
+    leiste: () => leiste.textContent,
+    stueck: () => gs.stueck,
+    rahmen: () => ({ k: +rahmenSt.k.toFixed(2), sichtbar: rahmenSt.group.visible, wach: raumWach })
+  };
+
+  const FUEHRUNG = !HOLEN && (_wahl.get('fuehrung') ? _wahl.get('fuehrung') !== '0' : VORSCHAU_NEU);
+  let fuehrungWahl = '';
+  if (FUEHRUNG) {
+    z3.textContent = 'Wie viel Zeit hast du?';
+    const reihe = document.createElement('div');
+    reihe.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:6px;';
+    for (const [id, text] of [['kurz', 'Fünf Minuten'], ['lang', 'Eine halbe Stunde'], ['frei', 'Ich schaue mich einfach um']]) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = text;
+      b.style.cssText = 'font:inherit;font-size:1rem;color:#F1EEE7;background:rgba(241,238,231,.06);border:1px solid rgba(241,238,231,.45);border-radius:3px;padding:12px 20px;cursor:pointer;';
+      b.addEventListener('mouseenter', () => { b.style.background = 'rgba(241,238,231,.16)'; });
+      b.addEventListener('mouseleave', () => { b.style.background = 'rgba(241,238,231,.06)'; });
+      b.addEventListener('click', e => { e.stopPropagation(); fuehrungWahl = id; losGehen(); });
+      reihe.appendChild(b);
+    }
+    los.style.cursor = 'default';
+    los.append(z1, z2, z3, reihe);
+  } else if (HOLEN) {
+    if (window.__handy) {
+      z2.innerHTML = 'Wischen zum Umschauen.<br>Tippen auf den Boden geht dorthin.<br>Tippen auf ein Stück öffnet es.';
+      z3.textContent = 'Tippen, um loszugehen';
+      document.getElementById('hint').textContent = 'Wischen: umschauen · Tippen: gehen, öffnen';
+      document.getElementById('hint').style.bottom = '84px';
+      document.getElementById('action').style.display = 'none';
+      document.getElementById('aim').style.display = 'none';
+    }
+    los.append(z1, z2, z3);
+  } else {
+    los.append(z1, z2, z3);
+  }
   document.body.appendChild(los);
+
+  // Die Antwort des Raums: zwei, drei Sätze unten im Bild und eine Linie am Boden zu den Stücken
+  const raumText = document.createElement('div');
+  raumText.id = 'raumtext';
+  raumText.style.cssText = 'position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:11;max-width:min(680px,86vw);padding:16px 22px;border-radius:3px;background:rgba(22,18,12,.74);border:1px solid rgba(241,238,231,.16);color:#F1EEE7;font-size:1.02rem;line-height:1.55;opacity:0;transition:opacity .8s ease;pointer-events:none;';
+  const raumZeile = document.createElement('div');
+  raumZeile.style.cssText = 'font:400 10px "IBM Plex Mono",monospace;letter-spacing:.14em;color:#B49A62;margin-bottom:8px;';
+  const raumSatz = document.createElement('div');
+  raumText.append(raumZeile, raumSatz);
+  document.body.appendChild(raumText);
+  const FUEHRUNGEN = {
+    kurz: { text: 'Dann drei Stücke: der Lachs und die Uhren gleich hier vorn, beide im Vorbeigehen. Danach „Aus der Zeit gefallen“ im dritten Raum, das dauert fünf Minuten.', ziele: ['salmon', 'uhren', 'aus-der-zeit-gefallen'] },
+    lang: { text: 'Dann geh bis ans Ende durch zum Future City Walk. Ein guter Einblick braucht dort etwa 15 Minuten. Auf dem Weg lohnen der Lachs und die beiden Filme.', ziele: ['salmon', 'fire-protection', 'future-city-walk'] }
+  };
+  const wegTeile = [];   // { mat, ab, ziel, fertig }
+  let wegSeit = 0;
+  const wegStueck = (x1, z1, x2, z2, ab, ziel, breit) => {
+    const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xF0CF8E, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, breit || 0.07), mat);
+    m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(dz, dx);
+    m.position.set((x1 + x2) / 2, 0.024, (z1 + z2) / 2);
+    scene.add(m);
+    wegTeile.push({ mat, mesh: m, ab, ziel, fertig: false });
+    return len;
+  };
+  const fuehrungStart = wahl => {
+    const f = FUEHRUNGEN[wahl];
+    if (!f) return;
+    const pos = new THREE.Vector3();
+    const ziele = [];
+    for (const id of f.ziele) {
+      const st = stations.find(o => o.ex && o.ex.id === id);
+      if (!st) continue;
+      st.group.getWorldPosition(pos);
+      ziele.push({ id, x: pos.x, z: pos.z, mitte: Math.abs(pos.x) < 1.5 });
+    }
+    if (!ziele.length) return;
+    ziele.sort((a, b) => b.z - a.z);
+    // Mittellinie vom Standpunkt bis zum fernsten Stück, in Stücken von einem Meter
+    const zA = camera.position.z - 1.2;
+    const zE = Math.min(...ziele.map(t => t.mitte ? t.z + 2.6 : t.z));
+    let weg = 0;
+    for (let z = zA; z > zE; z -= 1) { const z2 = Math.max(zE, z - 1); wegStueck(0, z, 0, z2, weg, null); weg += z - z2; }
+    for (const t of ziele) {
+      const ab = zA - (t.mitte ? t.z + 2.6 : t.z);
+      if (t.mitte) { wegStueck(-1.3, t.z + 2.6, 1.3, t.z + 2.6, ab, t, 0.16); continue; }
+      const sg = Math.sign(t.x), xE = t.x - sg * 1.5;
+      for (let x = 0; Math.abs(x) < Math.abs(xE); x += sg) { const x2 = sg > 0 ? Math.min(xE, x + 1) : Math.max(xE, x - 1); wegStueck(x, t.z, x2, t.z, ab + Math.abs(x), t); }
+      wegStueck(xE, t.z - 1.1, xE, t.z + 1.1, ab + Math.abs(xE), t, 0.16);
+    }
+    wegSeit = performance.now();
+    // Text Zeichen für Zeichen einblenden
+    raumZeile.textContent = 'BEISPIEL · NOCH KEINE LIVE-ABFRAGE';
+    raumSatz.textContent = '';
+    raumText.style.opacity = 1;
+    const tippStart = performance.now();
+    const tippen = setInterval(() => { const i = Math.floor((performance.now() - tippStart) / 1000 * 70); raumSatz.textContent = f.text.slice(0, i); if (i >= f.text.length) { clearInterval(tippen); setTimeout(() => { raumText.style.opacity = 0; }, 9000); } }, 30);
+  };
+  sonderTicks.push(() => {
+    if (!wegTeile.length) return;
+    const lauf = (performance.now() - wegSeit) / 1000 * 11;   // Meter, die die Linie schon gezeichnet ist
+    const puls = 0.78 + 0.22 * Math.sin(performance.now() / 420);
+    let offen = 0;
+    for (const t of wegTeile) {
+      if (t.ziel && !t.ziel.erreicht && Math.hypot(camera.position.x - t.ziel.x, camera.position.z - t.ziel.z) < (t.ziel.mitte ? 4.2 : 3.4)) t.ziel.erreicht = true;
+      const weg = t.ziel ? !t.ziel.erreicht : wegTeile.some(o => o.ziel && !o.ziel.erreicht);
+      const soll = weg ? Math.max(0, Math.min(1, lauf - t.ab)) * 0.42 * puls : 0;
+      t.mat.opacity += (soll - t.mat.opacity) * 0.08;
+      t.mesh.visible = t.mat.opacity > 0.004;
+      if (weg) offen++;
+    }
+    if (!offen && wegTeile.every(t => t.mat.opacity < 0.004)) { for (const t of wegTeile) { scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.dispose(); } wegTeile.length = 0; }
+  });
   let losOffen = false;
   const losZu = () => {
     if (!losOffen) return;
     losOffen = false; los.style.display = 'none';
     const hint = document.getElementById('hint');
     hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 7000);
+    if (fuehrungWahl) { const w = fuehrungWahl; fuehrungWahl = ''; setTimeout(() => fuehrungStart(w), 900); }
+    if (HOLEN && window.__handy && raumWach) fragKnopf.style.display = 'block';
   };
   const losGehen = () => {
     if (!losOffen) return;
+    if (window.__handy) { noLockMode = true; paused = false; losZu(); return; }
     try { controls.lock(); } catch (e) { noLockMode = true; paused = false; losZu(); }
   };
   losZeigen = () => {
@@ -3730,7 +5267,7 @@ if (TEXTSTART) {
     losOffen = true; paused = true; los.style.display = 'flex';
     document.getElementById('hint').style.opacity = 0;
   };
-  los.addEventListener('click', losGehen);
+  if (!FUEHRUNG) los.addEventListener('click', losGehen);
   addEventListener('keydown', e => { if (losOffen && e.code === 'Enter') { e.preventDefault(); losGehen(); } });
   controls.addEventListener('lock', losZu);
   document.addEventListener('pointerlockerror', () => { if (losOffen) { noLockMode = true; paused = false; losZu(); } });
@@ -3886,15 +5423,29 @@ function tick() {
     if (fpsBuf.length > 90) fpsBuf.shift();
   }
   const t = clock.elapsedTime;
+  const jetztEcht = performance.now();
+  const dtEcht = (jetztEcht - zuletztEcht) / 1000;
+  zuletztEcht = jetztEcht;
 
   if (started && introT < T.unlock + 1.2) {
-    introT += dt;
+    introT += dt * (unlocked ? 1 : AUFBAU_TEMPO);
     applyIntro();
+    if (MITGEHEN && !unlocked) {
+      // Die Kamera folgt der Maus um wenige Grad. Zum Ende des Aufbaus läuft das aus,
+      // damit der Blick beim Losgehen wieder gerade steht.
+      const echt = Math.min(0.05, dtEcht);
+      mausGlatt.x += (maus.x - mausGlatt.x) * Math.min(1, echt * 3.2);
+      mausGlatt.y += (maus.y - mausGlatt.y) * Math.min(1, echt * 3.2);
+      const staerke = 1 - THREE.MathUtils.smoothstep(introT, T.unlock - 1.8, T.unlock - 0.3);
+      if (flugFertig) camera.rotation.set(0, 0, 0);
+      camera.rotateOnWorldAxis(achseOben, -mausGlatt.x * 0.11 * staerke);
+      camera.rotateX(-mausGlatt.y * 0.06 * staerke);
+    }
     if (!unlocked && introT >= T.unlock) finishIntro();
     if (!sealed && introT >= T.unlock + 0.6) sealMaterials();
   }
 
-  if (unlocked && !aussenAktiv && !kinoFilm && dt > 0) {
+  if (unlocked && !aussenAktiv && !kinoFilm && !holFlug && !window.__raumDrinnen && dt > 0) {
     const speed = 3.1;
     const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
     const dreh = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
@@ -4096,7 +5647,7 @@ function toggleDebug(force) {
   const on = force !== undefined ? force : !dbgEl;
   if (on && !dbgEl) {
     dbgEl = document.createElement('div');
-    dbgEl.style.cssText = 'position:fixed;left:10px;top:10px;z-index:60;color:#2fbf9c;font:12px Consolas,monospace;background:rgba(22,18,12,.7);padding:6px 10px;border-radius:3px;pointer-events:none';
+    dbgEl.style.cssText = 'position:fixed;left:10px;top:10px;z-index:60;color:#D9B978;font:12px Consolas,monospace;background:rgba(22,18,12,.7);padding:6px 10px;border-radius:3px;pointer-events:none';
     document.body.appendChild(dbgEl);
     dbgTimer = setInterval(() => {
       let film = '';
