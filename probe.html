@@ -1107,7 +1107,13 @@ const texWand = canvasTexture((ctx, w, h) => {
 }, 8, 512);
 
 const matDark = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-const matWand = new THREE.MeshStandardMaterial({ color: PAL.wand, map: GEBACKEN ? null : texWand, roughness: 0.95, metalness: 0 });
+// Mit gebackenem Licht nur ein weicher Verlauf: zum Boden hin etwas dunkler, wie unter Licht von oben
+const texWandSanft = canvasTexture((ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.4, '#f2f2f2'); g.addColorStop(0.78, '#c9c9c9'); g.addColorStop(1, '#a8a8a8');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+}, 8, 256);
+const matWand = new THREE.MeshStandardMaterial({ color: PAL.wand, map: GEBACKEN ? texWandSanft : texWand, roughness: 0.95, metalness: 0 });
 // Rauputz: eine kachelbare Wolkentextur, über die Lage im Raum abgetastet. Sie macht die Wand
 // leicht fleckig und trägt das warme Licht, das oben aus der Voute kommt.
 const putzUni = { uPutz: { value: null }, uLicht: { value: 0 } };
@@ -1220,8 +1226,36 @@ wallQuad(-W - 0.15, HALL.zStart, W + 0.15, HALL.zStart);
 
 const floorLen = HALL.zStart - HALL.zEnd + 0.8;
 const floorZ = (HALL.zStart + HALL.zEnd) / 2;
-const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.8, floorLen + 0.2),
-  new THREE.MeshStandardMaterial({ color: 0x0c1412, roughness: 1, metalness: 0 }));
+// Texturen, auf die der Start wartet: Parkett, Deckenputz und das gebackene Licht.
+// Sie werden vor dem Eintreten geladen und auf die Grafikkarte gebracht, damit nichts aufploppt oder hakt.
+const vorladen = [];
+const texLader = new THREE.TextureLoader();
+function ladeTextur(url) {
+  let fertig;
+  vorladen.push(new Promise(r => { fertig = r; }));
+  const t = texLader.load(url, () => { (t.userData.klone || []).forEach(k => { k.needsUpdate = true; }); fertig(t); }, undefined, () => fertig(null));
+  t.userData.klone = [];
+  return t;
+}
+// Zweite Ansicht derselben Textur, etwa mit anderer Wiederholung. Teilt sich das Bild mit dem Original.
+function texturKlon(t) {
+  const k = t.clone();
+  if (t.image && t.image.width) k.needsUpdate = true; else t.userData.klone.push(k);
+  return k;
+}
+let deckenMat;
+if (GEBACKEN) {
+  // Dunkler, warmer Putz (Poly Haven, CC0). Das Licht der Voute liegt gebacken darauf.
+  const putz = ladeTextur('licht/decke_putz.webp?v=1');
+  putz.wrapS = putz.wrapT = THREE.RepeatWrapping;
+  putz.repeat.set((WW * 2 + 0.8) / 2, (floorLen + 0.2) / 2);
+  putz.colorSpace = THREE.SRGBColorSpace;
+  putz.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  deckenMat = new THREE.MeshStandardMaterial({ map: putz, color: new THREE.Color(new URLSearchParams(location.search).get('decke') ? '#' + new URLSearchParams(location.search).get('decke') : '#585553'), roughness: 1, metalness: 0 });
+} else {
+  deckenMat = new THREE.MeshStandardMaterial({ color: 0x0c1412, roughness: 1, metalness: 0 });
+}
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.8, floorLen + 0.2), deckenMat);
 ceiling.rotation.x = Math.PI / 2;
 ceiling.position.set(0, HALL.height, floorZ);
 building.add(ceiling);
@@ -1233,15 +1267,16 @@ const BODEN = (() => {
   return ['alt', 'fisch', 'dielen'].includes(w) ? w : (GEBACKEN ? 'fisch' : 'alt');
 })();
 let floorMat, bodenLade = null;
+const bodenOriginal = {};
 if (BODEN === 'alt') {
   texBoden.repeat.set((WW * 2 + 0.6) / 1.9, floorLen / 4.4);
   floorMat = new THREE.MeshStandardMaterial({ map: texBoden, roughness: 0.38, metalness: 0.05 });
 } else {
   const kachel = { fisch: 3.4, dielen: 1.7 }[BODEN];
-  const lader = new THREE.TextureLoader();
-  // Breite und Länge in Metern; die Kachel des Musters ist bei Fischgrät 3,4 m, bei Dielen 1,7 m
+  // Breite und Länge in Metern; die Kachel des Musters ist bei Fischgrät 3,4 m, bei Dielen 1,7 m.
+  // Jede Textur wird nur einmal geladen; weitere Flächen (der Boden im zwölften Raum) bekommen einen Klon.
   const lade = (teil, farbig, breite = WW * 2 + 0.6, laenge = floorLen) => {
-    const t = lader.load('licht/boden/' + BODEN + '_' + teil + '.webp?v=1');
+    const t = bodenOriginal[teil] ? texturKlon(bodenOriginal[teil]) : (bodenOriginal[teil] = ladeTextur('licht/boden/' + BODEN + '_' + teil + '.webp?v=1'));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(breite / kachel, laenge / kachel);
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -1259,7 +1294,7 @@ if (BODEN === 'alt') {
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(WW * 2 + 0.6, floorLen), floorMat);
 floor.rotation.x = -Math.PI / 2;
 // Mit gebackenem Licht bleibt der Schein an Wand und Decke als Stilmittel, den Boden übernimmt das Backen.
-if (WEICH) randLicht(ceiling.material, 'decke');
+if (WEICH && !GEBACKEN) randLicht(ceiling.material, 'decke');
 if (WEICH && !GEBACKEN) randLicht(floor.material, 'boden');
 floor.position.set(0, 0, floorZ);
 building.add(floor);
@@ -1325,6 +1360,14 @@ LAMPEN_Z.forEach(z => {
     stripMeshes.push(glut);
   });
 });
+// Zu den Leuchtpunkten ein dunkler Ring, damit sie an der hellen Decke als Leuchten lesbar sind
+if (GEBACKEN) {
+  const ringe = new THREE.InstancedMesh(new THREE.RingGeometry(0.068, 0.13, 28), new THREE.MeshBasicMaterial({ color: 0x15120f, fog: true }), LAMPEN_Z.length * 2);
+  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), eins = new THREE.Vector3(1, 1, 1);
+  let i = 0;
+  LAMPEN_Z.forEach(z => [-1.6, 1.6].forEach(x => { ringe.setMatrixAt(i++, m4.compose(new THREE.Vector3(x, HALL.height - 0.012, z), q4, eins)); }));
+  building.add(ringe);
+}
 
 // Der Zeitstrahl läuft als helle grüne Linie an beiden Wänden durch alle Räume.
 const zLineStart = schwellen.length ? schwellen[0].z + 0.6 : -3.6;
@@ -3809,7 +3852,7 @@ const params = new URLSearchParams(location.search);
 const LICHT_STAERKE = Math.PI * (parseFloat(params.get('hell')) || 2.4);
 const HEMI_REST = { value: parseFloat(params.get('rest')) || 0.2 };
 if (GEBACKEN) {
-  const tex = new THREE.TextureLoader().load('licht/gang.webp?v=2');
+  const tex = ladeTextur('licht/gang2.webp?v=1');
   tex.channel = 1;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
@@ -5545,6 +5588,13 @@ if (TEXTSTART) {
   } else {
     los.append(z1, z2, z3);
   }
+  // Ton an oder aus, gleich hier wählbar. Der Klick startet nicht den Rundgang.
+  const tonWahl = document.createElement('button');
+  tonWahl.type = 'button';
+  tonWahl.style.cssText = 'margin-top:4px;font:400 12px "IBM Plex Mono",monospace;letter-spacing:.12em;color:#b3a993;background:none;border:1px solid rgba(241,238,231,.25);border-radius:3px;padding:7px 12px;cursor:pointer;';
+  tonWahl.addEventListener('click', e => { e.stopPropagation(); klang.setzen(!klang.an()); });
+  los.appendChild(tonWahl);
+  setTimeout(() => klang.beschriftung(an => { tonWahl.textContent = an ? 'TON AN · AUSSCHALTEN' : 'TON EINSCHALTEN'; }), 0);
   document.body.appendChild(los);
 
   // Die Antwort des Raums: zwei, drei Sätze unten im Bild und eine Linie am Boden zu den Stücken
@@ -5666,6 +5716,12 @@ warmTex.forEach(t => { t.anisotropy = maxAniso; });
 
 const gpuQueue = [];
 warmTex.forEach(t => gpuQueue.push(() => renderer.initTexture(t)));
+// Erst weiter, wenn Parkett, Decke und Licht da sind (spätestens nach 20 Sekunden, dann eben ohne)
+let vorGeladen = vorladen.length === 0;
+Promise.all(vorladen).then(ts => { ts.forEach(t => { if (t) renderer.initTexture(t); }); vorGeladen = true; });
+setTimeout(() => { vorGeladen = true; }, 20000);
+const aufTexturenWarten = () => { if (!vorGeladen) gpuQueue.unshift(aufTexturenWarten); };
+gpuQueue.push(aufTexturenWarten);
 gpuQueue.push(() => renderer.compile(scene, camera));
 gpuQueue.push(() => composer.render());
 gpuQueue.push(() => {
@@ -5777,6 +5833,161 @@ function stufeSetzen(n, merken) {
 const stufeFest = new URLSearchParams(location.search).get('stufe') !== null;
 let schlechteFenster = 0;
 
+// ------------------------------------------------------------------ Klang
+// Leise und abschaltbar, gemerkt im Browser. Standard ist aus, weil viele die Seite im Büro öffnen.
+// Schritte auf dem Parkett (Kenney Impact Sounds, CC0), ein leiser Raumklang mit Hall,
+// im zwölften Raum Papier, ein leises Rauschen im Wirbel und ein Anschwellen beim Umdrehen.
+const klang = (() => {
+  let an = false;
+  try { an = localStorage.getItem('werkstatt-ton') === 'an'; } catch (e) { /* dann aus */ }
+  let ctx = null, master = null, hall = null, raumtonGain = null, wirbelGain = null;
+  const schritte = [], beschriftungen = [];
+  const lauf = { strecke: 0.5, letzte: null, seite: 1, phase: '', karten: 0, gezaehlt: 0, papier: 0 };
+  const rauschen = (sek, braun) => {
+    const n = Math.floor(ctx.sampleRate * sek), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      const w = Math.random() * 2 - 1;
+      if (braun) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+    }
+    // Weiche Naht, damit die Schleife nicht klickt
+    const f = Math.floor(ctx.sampleRate * 0.05);
+    for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[n - 1 - i] *= k; }
+    return b;
+  };
+  const hallImpuls = sek => {
+    const n = Math.floor(ctx.sampleRate * sek), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < ctx.sampleRate * 0.012 ? 0 : 1);
+    }
+    return b;
+  };
+  function starten() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    hall = ctx.createConvolver(); hall.buffer = hallImpuls(2.2);
+    const hallGain = ctx.createGain(); hallGain.gain.value = 0.32;
+    hall.connect(hallGain); hallGain.connect(master);
+    // Raumklang: tiefes, kaum hörbares Rauschen wie Lüftung in einem großen Raum
+    const rt = ctx.createBufferSource(); rt.buffer = rauschen(7, true); rt.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280;
+    raumtonGain = ctx.createGain(); raumtonGain.gain.value = 0.03;
+    rt.connect(lp); lp.connect(raumtonGain); raumtonGain.connect(master); rt.start();
+    // Wirbel im zwölften Raum: Papierrauschen, anfangs stumm
+    const wb = ctx.createBufferSource(); wb.buffer = rauschen(5, false); wb.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.6;
+    wirbelGain = ctx.createGain(); wirbelGain.gain.value = 0;
+    wb.connect(bp); bp.connect(wirbelGain); wirbelGain.connect(master); wirbelGain.connect(hall); wb.start();
+    for (let i = 0; i < 5; i++) {
+      fetch('klang/schritt' + i + '.mp3?v=1').then(r => r.arrayBuffer())
+        .then(b => new Promise((ok, nein) => ctx.decodeAudioData(b, ok, nein)))
+        .then(buf => { schritte.push(buf); }).catch(() => { /* ohne diesen Schritt */ });
+    }
+    master.gain.setTargetAtTime(an ? 1 : 0, ctx.currentTime, 0.5);
+  }
+  const ausgang = (knoten, hallAnteil) => { knoten.connect(master); if (hallAnteil) { const g = ctx.createGain(); g.gain.value = hallAnteil; knoten.connect(g); g.connect(hall); } };
+  function schritt(laut) {
+    if (!schritte.length) return;
+    const q = ctx.createBufferSource();
+    q.buffer = schritte[Math.floor(Math.random() * schritte.length)];
+    q.playbackRate.value = 0.9 + Math.random() * 0.14;
+    const g = ctx.createGain(); g.gain.value = laut * (0.75 + Math.random() * 0.25);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highshelf'; hp.frequency.value = 3500; hp.gain.value = -6;
+    q.connect(hp); hp.connect(g);
+    lauf.seite *= -1; lauf.gezaehlt++;
+    if (ctx.createStereoPanner) { const pan = ctx.createStereoPanner(); pan.pan.value = 0.1 * lauf.seite; g.connect(pan); ausgang(pan, 0.9); } else ausgang(g, 0.9);
+    q.start();
+  }
+  // Ein Zettel oder eine Tafel: kurzes, helles Papiergeräusch
+  function papier(laut, verzug = 0) {
+    lauf.papier++;
+    const t0 = ctx.currentTime + verzug;
+    const q = ctx.createBufferSource(); q.buffer = rauschen(0.12, false);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2800 + Math.random() * 2200; bp.Q.value = 1.1;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(laut, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.11);
+    q.connect(bp); bp.connect(g); ausgang(g, 0.6); q.start(t0);
+  }
+  // In der Mitte: ein langsames Anschwellen, wie Luft, die in den Raum zieht
+  function anschwellen() {
+    const t0 = ctx.currentTime;
+    const q = ctx.createBufferSource(); q.buffer = rauschen(3.2, false);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 2;
+    lp.frequency.setValueAtTime(180, t0); lp.frequency.exponentialRampToValueAtTime(2600, t0 + 2.4);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.1, t0 + 2.2); g.gain.linearRampToValueAtTime(0, t0 + 3.1);
+    q.connect(lp); lp.connect(g); ausgang(g, 1); q.start(t0);
+    for (const [f, v] of [[110, 0.018], [164.8, 0.012]]) {
+      const o = ctx.createOscillator(); o.frequency.value = f;
+      const og = ctx.createGain(); og.gain.setValueAtTime(0, t0); og.gain.linearRampToValueAtTime(v, t0 + 2.3); og.gain.linearRampToValueAtTime(0, t0 + 4.5);
+      o.connect(og); ausgang(og, 1); o.start(t0); o.stop(t0 + 4.6);
+    }
+  }
+  const knopf = document.createElement('button');
+  knopf.type = 'button';
+  knopf.style.cssText = 'position:fixed;top:12px;right:14px;z-index:24;display:none;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.1em;color:#b3a993;background:rgba(22,18,12,.55);border:1px solid rgba(241,238,231,.18);border-radius:3px;padding:6px 10px;cursor:pointer;';
+  const text = () => (an ? 'TON AN' : 'TON AUS') + (window.__handy ? '' : ' · M');
+  const auffrischen = () => { knopf.textContent = text(); beschriftungen.forEach(f => f(an)); };
+  function setzen(wert) {
+    an = wert;
+    try { localStorage.setItem('werkstatt-ton', an ? 'an' : 'aus'); } catch (e) { /* nur Bequemlichkeit */ }
+    if (an) starten();
+    if (ctx) master.gain.setTargetAtTime(an ? 1 : 0, ctx.currentTime, 0.3);
+    auffrischen();
+  }
+  knopf.addEventListener('click', e => { e.stopPropagation(); setzen(!an); });
+  document.body.appendChild(knopf);
+  auffrischen();
+  // Ist der Ton gemerkt, startet er mit der ersten Berührung (Browser verlangen eine Geste)
+  const geste = () => { if (an) starten(); };
+  addEventListener('pointerdown', geste, true);
+  addEventListener('keydown', geste, true);
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyM' || e.repeat) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    setzen(!an);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.visibilityState === 'hidden') ctx.suspend(); else if (an) ctx.resume();
+  });
+  function tick(dt) {
+    const losEl = document.getElementById('los');
+    const losSichtbar = losEl && losEl.style.display === 'flex';
+    knopf.style.display = started && !losSichtbar && !(window.__handy && window.__raumDrinnen) ? 'block' : 'none';
+    if (!ctx || !an || !(dt > 0)) return;
+    // Schritte: alle 0,78 Meter Weg, nur beim Gehen, nicht bei Kameraflügen oder Sprüngen
+    const p = camera.position;
+    if (!lauf.letzte) lauf.letzte = p.clone();
+    const d = Math.hypot(p.x - lauf.letzte.x, p.z - lauf.letzte.z), v = d / dt;
+    if (unlocked && v > 0.4 && v < 5.5 && Math.abs(p.y - lauf.letzte.y) < 0.02) {
+      lauf.strecke += d;
+      if (lauf.strecke > 0.78) { lauf.strecke = 0; schritt(0.3); }
+    } else if (v <= 0.4) lauf.strecke = Math.max(lauf.strecke, 0.55);
+    lauf.letzte.copy(p);
+    // Der zwölfte Raum
+    const r = window.__raum;
+    let wirbel = 0;
+    if (r && window.__raumDrinnen) {
+      const ph = r.phase(), n = r.karten();
+      if (n > lauf.karten && (ph === 'sammeln' || ph === 'bereit')) papier(0.05);
+      lauf.karten = n;
+      if (ph !== lauf.phase) {
+        if (ph === 'ordnen') anschwellen();
+        if (ph === 'umgedreht') for (let i = 0; i < 7; i++) papier(0.09, 0.15 + i * 0.14);
+      }
+      lauf.phase = ph;
+      wirbel = ph === 'sammeln' || ph === 'bereit' ? 0.03 : ph === 'ordnen' ? 0.05 : 0;
+    } else { lauf.phase = ''; lauf.karten = 0; }
+    wirbelGain.gain.setTargetAtTime(wirbel, ctx.currentTime, 0.8);
+  }
+  return { tick, setzen, an: () => an, beschriftung: f => { beschriftungen.push(f); f(an); }, laeuft: () => !!ctx && ctx.state, stand: () => ({ schritte: lauf.gezaehlt, papier: lauf.papier, geladen: schritte.length, zustand: ctx ? ctx.state : 'kein', phase: lauf.phase, drin: !!window.__raumDrinnen }) };
+})();
+window.__klang = klang;
+
 function tick() {
   requestAnimationFrame(tick);
   frameNo++;
@@ -5877,6 +6088,7 @@ function tick() {
     // Ruhiges Nachleben: der Zeitstrahl atmet minimal
     lineMat.color.setHex(0xb49a62).multiplyScalar(1.0 + 0.05 * Math.sin(t * 1.4));
   }
+  klang.tick(Math.min(dtEcht, 0.25));
 
   updateMirrors();
 
