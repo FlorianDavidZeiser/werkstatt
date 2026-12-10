@@ -6060,6 +6060,14 @@ if (TEXTSTART) {
     p.x = THREE.MathUtils.clamp(p.x, -hw, hw); p.y = hoch;
     const { tex, aspect } = zettelTextur(text, gross);
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false });
+    // Schärfer: Der Zettel ist auf dem Bildschirm kleiner als seine Textur, die Grafikkarte nimmt dann eine
+    // verkleinerte, weichere Stufe. Ein negativer Versatz greift eine Stufe feiner zu, die Schrift bleibt klar.
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    mat.onBeforeCompile = sh => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
+        THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -1.0 )'));
+    };
+    mat.customProgramCacheKey = () => 'zettel-scharf';
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite / aspect), mat);
     mesh.position.copy(p); mesh.renderOrder = 7; mesh.visible = false;
     // Rückseite wie im Raum: schlichtes Papier
@@ -6291,7 +6299,10 @@ function stufeSetzen(n, merken) {
 {
   const wunsch = parseInt(new URLSearchParams(location.search).get('stufe'), 10);
   let start = 0;
-  if (/intel|swiftshader|llvmpipe|basic render/i.test(gpuName) && !/arc/i.test(gpuName)) start = 2;
+  // Neuere Intel-Grafik (UHD, Iris) beginnt mit 1,25-facher Auflösung: Auf Laptops mit skaliertem Bildschirm
+  // war Stufe 2 (einfache Auflösung) zu weich. Reicht die Leistung nicht, senkt die Messung nach gut zwei Sekunden.
+  if (/intel/i.test(gpuName) && !/arc/i.test(gpuName)) start = 1;
+  if (/swiftshader|llvmpipe|basic render/i.test(gpuName)) start = 2;
   // Ältere eingebaute Intel-Grafik ("HD Graphics", nicht UHD, Iris oder Arc): gleich ohne Kantenglättung und Schimmer
   if (/intel.r. hd graphics/i.test(gpuName)) start = STUFEN.length - 1;
   try {
