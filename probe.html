@@ -3647,27 +3647,30 @@ if (BAUM) {
   gruppe.add(sternSchein);
 
   // Das Schild daneben
+  // Der Baum ist selbst eine Umkehrung: Heute muss man ihn nach Weihnachten abbauen, dieser geht von allein
   const schildTex = canvasTexture((ctx, w, h) => {
     ctx.fillStyle = '#EFE8DA'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#B49A62'; ctx.fillRect(0, 0, w, 8);
     ctx.textBaseline = 'top';
-    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#7a6a4a';
+    ctx.font = '500 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#7a6a4a';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-    ctx.fillText('BIS 6. JANUAR', 48, 44);
+    ctx.fillText('UMGEDREHT', 48, 42);
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     ctx.font = '600 56px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#2a241c';
-    ctx.fillText('Christmas Tree', 48, 100);
-    ctx.fillText('from the Future', 48, 166);
+    ctx.fillText('Christmas Tree', 48, 92);
+    ctx.fillText('from the Future', 48, 158);
     ctx.font = '400 32px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#4a4034';
-    let y = 262;
+    let y = 254;
+    for (const z of wrapLines(ctx, 'Verschwindet am 7. Januar von ganz allein.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
+    y += 14;
     for (const z of wrapLines(ctx, 'Was du im intelligenten Raum umdrehst, hängt danach hier.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
-  }, 760, 400);
+  }, 760, 480);
   const schildMat = new THREE.MeshBasicMaterial({ map: schildTex, transparent: true, opacity: 0, toneMapped: false });
-  const schild = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.4), schildMat);
+  const schild = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.48), schildMat);
   const staenderMat = new THREE.MeshBasicMaterial({ color: 0x2a241c, transparent: true, opacity: 0 });
   const staender = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.0, 0.03), staenderMat);
   const schildGruppe = new THREE.Group();
-  schild.position.y = 1.18; schild.rotation.x = -0.35;
+  schild.position.y = 1.22; schild.rotation.x = -0.35;
   staender.position.y = 0.5;
   schildGruppe.add(schild, staender);
   schildGruppe.position.set(1.75, 0, 1.25);
