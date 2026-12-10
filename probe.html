@@ -3667,11 +3667,13 @@ if (BAUM) {
     ctx.font = '400 32px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#4a4034';
     let y = 254;
     for (const z of wrapLines(ctx, 'Verschwindet am 7. Januar von ganz allein.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
-    y += 14;
-    for (const z of wrapLines(ctx, 'Was du im intelligenten Raum umdrehst, hängt danach hier.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
-  }, 760, 480);
+  }, 760, 380);
   const schildMat = new THREE.MeshBasicMaterial({ map: schildTex, transparent: true, opacity: 0, toneMapped: false });
-  const schild = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.48), schildMat);
+  const schild = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.38), schildMat);
+  // Auch von hinten lesbar, etwa wenn man aus dem Raum kommt: eine zweite Fläche, Rücken an Rücken
+  const schildHinten = new THREE.Mesh(schild.geometry, schildMat);
+  schildHinten.rotation.y = Math.PI; schildHinten.position.z = -0.004;
+  schild.add(schildHinten);
   const staenderMat = new THREE.MeshBasicMaterial({ color: 0x2a241c, transparent: true, opacity: 0 });
   const staender = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.0, 0.03), staenderMat);
   const schildGruppe = new THREE.Group();
@@ -3682,7 +3684,90 @@ if (BAUM) {
   schildGruppe.rotation.y = 0.55;
   gruppe.add(schildGruppe);
 
-  // Anhänger: die Umkehrungen aus dem zwölften Raum
+  // Kugeln: reine Deko. Sie hängen an den Astspitzen, pendeln leicht, ein Windhauch läuft langsam um den Baum,
+  // und ein Glanzlicht wandert in einer Spirale nach oben. Beim ersten Auftauchen springen sie von unten nach oben auf.
+  const matcap = (hell, basis, rand) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(96, 84, 6, 128, 128, 128);
+    g.addColorStop(0, hell); g.addColorStop(0.22, basis); g.addColorStop(0.82, rand); g.addColorStop(1, '#000000');
+    c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+    // warmer Widerschein von unten, wie vom Parkett
+    const u = c.createRadialGradient(150, 222, 4, 150, 222, 70);
+    u.addColorStop(0, 'rgba(255,190,120,0.35)'); u.addColorStop(1, 'rgba(255,190,120,0)');
+    c.fillStyle = u; c.fillRect(0, 0, 256, 256);
+    // scharfer Glanzpunkt
+    const h = c.createRadialGradient(92, 80, 0, 92, 80, 16);
+    h.addColorStop(0, 'rgba(255,255,255,0.95)'); h.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = h; c.fillRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  const KUGEL_ARTEN = [
+    { cap: matcap('#ffd8c8', '#9a1a1c', '#3a0507'), anteil: 0.5 },   // rot
+    { cap: matcap('#fff2c9', '#c09243', '#3d2a0e'), anteil: 0.35 },  // Messing
+    { cap: matcap('#ffffff', '#cfc9bb', '#433d33'), anteil: 0.15 }   // Silber
+  ];
+  const KUGEL_N = 22;
+  const kugeln = [];
+  for (let i = 0; i < KUGEL_N; i++) {
+    const k = 0.15 + 0.68 * (i / (KUGEL_N - 1)) + (zuf() - 0.5) * 0.04;   // von unten nach oben, nicht unter den untersten Ästen
+    const y = y0 + (y1 - y0) * k;
+    const a = i * 2.39996 + 0.7;
+    const rr = BAUM.r * (1 - k) * 0.93 + 0.03;
+    const z = zuf(), art = z < 0.5 ? 0 : z < 0.85 ? 1 : 2;
+    kugeln.push({ anker: new THREE.Vector3(Math.sin(a) * rr, y, Math.cos(a) * rr), a, art, r: 0.058 + (1 - k) * 0.04, faden: 0.07 + zuf() * 0.06, ph: zuf() * 6.28, pop: 0.15 + k * 1.4 });
+  }
+  const kugelMeshes = KUGEL_ARTEN.map((art, j) => {
+    const mt = new THREE.MeshMatcapMaterial({ matcap: art.cap, transparent: true, opacity: 0 });
+    const n = kugeln.filter(b => b.art === j).length;
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 24, 16), mt, Math.max(1, n));
+    im.count = n; im.frustumCulled = false; gruppe.add(im);
+    return im;
+  });
+  const fadenGeo = new THREE.BufferGeometry();
+  fadenGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(KUGEL_N * 6), 3));
+  const fadenMat = new THREE.LineBasicMaterial({ color: 0xb49a62, transparent: true, opacity: 0 });
+  const faeden = new THREE.LineSegments(fadenGeo, fadenMat); faeden.frustumCulled = false; gruppe.add(faeden);
+  const glanzGeo = new THREE.BufferGeometry();
+  glanzGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(KUGEL_N * 3), 3));
+  glanzGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(KUGEL_N * 3), 3));
+  const glanz = new THREE.Points(glanzGeo, new THREE.PointsMaterial({ map: haloTex, size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  glanz.frustumCulled = false; gruppe.add(glanz);
+  const kugelZeit = { t: 0 };
+  const _km = new THREE.Matrix4(), _kq = new THREE.Quaternion(), _kp = new THREE.Vector3(), _ks = new THREE.Vector3(), _kc = new THREE.Vector3();
+  const easeBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+  const kugelnTick = (dt, sichtbar) => {
+    if (sichtbar) kugelZeit.t += dt;
+    const t = kugelZeit.t, zaehler = [0, 0, 0];
+    const fp = fadenGeo.attributes.position.array, gp = glanzGeo.attributes.position.array, gc = glanzGeo.attributes.color.array;
+    _kc.copy(camera.position); gruppe.worldToLocal(_kc);
+    kugeln.forEach((b, i) => {
+      // Windhauch, der langsam um den Baum läuft, dazu ein leichtes Eigenpendeln
+      const wind = Math.pow(Math.max(0, Math.sin(t * 0.45 - b.a * 0.5)), 6);
+      const w = (0.05 + 0.16 * wind) * Math.sin(t * 2.1 + b.ph);
+      const tx = Math.cos(b.a), tz = -Math.sin(b.a);   // Pendeln quer zum Radius
+      const s = b.faden + b.r;
+      _kp.set(b.anker.x + tx * Math.sin(w) * s, b.anker.y - Math.cos(w) * s, b.anker.z + tz * Math.sin(w) * s);
+      const pop = THREE.MathUtils.clamp((t - b.pop) / 0.55, 0, 1);
+      const r = b.r * (pop > 0 ? easeBack(pop) : 0);
+      _km.compose(_kp, _kq, _ks.setScalar(Math.max(r, 1e-4)));
+      kugelMeshes[b.art].setMatrixAt(zaehler[b.art]++, _km);
+      // Faden vom Ast bis oben an die Kugel
+      fp.set([b.anker.x, b.anker.y, b.anker.z, _kp.x, _kp.y + r, _kp.z], i * 6);
+      // Glanzlicht: läuft alle paar Sekunden in einer Spirale den Baum hinauf
+      const lauf = (t * 0.32) % 1.6 - b.pop / 1.6;
+      const blitz = Math.max(0, 1 - Math.abs(lauf) * 9) * (pop >= 1 ? 1 : 0);
+      // Glanz liegt auf der Seite zur Kamera, leicht oben
+      const dx = _kc.x - _kp.x, dy = _kc.y - _kp.y, dz = _kc.z - _kp.z, dl = Math.hypot(dx, dy, dz) || 1;
+      gp.set([_kp.x + dx / dl * r * 0.8, _kp.y + r * 0.35, _kp.z + dz / dl * r * 0.8], i * 3);
+      gc.set([blitz, blitz * 0.9, blitz * 0.7], i * 3);
+    });
+    kugelMeshes.forEach(im => { im.instanceMatrix.needsUpdate = true; });
+    fadenGeo.attributes.position.needsUpdate = true;
+    glanzGeo.attributes.position.needsUpdate = true; glanzGeo.attributes.color.needsUpdate = true;
+  };
+
+  // Anhänger: die Umkehrungen aus dem zwölften Raum (nicht mehr benutzt, das Stück bleibt im Raum)
   const anhaenger = [];
   // Die Anhänger hängen auf der Seite zur Mitte des Gangs, gut vor den Zweigen
   const ANH_ORTE = [[70, 1.55], [115, 1.15], [40, 1.95], [95, 2.2], [140, 1.6], [55, 1.05]].map(([g, y]) => {
@@ -3727,6 +3812,12 @@ if (BAUM) {
     scheinMat.opacity = baum.k * (0.22 + 0.25 * baum.blitz);
     sternSchein.material.opacity = baum.k * (0.55 + 0.1 * Math.sin(zeit.value * 1.7) + 0.4 * baum.blitz);
     schildMat.opacity = staenderMat.opacity = baum.k;
+    for (const im of kugelMeshes) { im.material.opacity = baum.k; im.material.transparent = baum.k < 0.99; }
+    fadenMat.opacity = baum.k * 0.7;
+    glanz.material.opacity = baum.k;
+    kugelnTick(dt, baum.k > 0.3);
+    // Ganz da: nicht mehr durchsichtig, damit die Reihenfolge mit den Splittern nicht je nach Blickwinkel springt
+    schildMat.transparent = staenderMat.transparent = baum.k < 0.99;
     for (const a of anhaenger) {
       a.t = Math.min(1, a.t + dt * 1.6);
       a.tag.material.opacity = baum.k * a.t;
@@ -4710,7 +4801,7 @@ if (TEXTSTART) {
   const SCHILD_ABSAETZE = [
     'Dieser Raum bietet die Möglichkeit, das Instrument „100 Ways Anything Could Be Different“ des Institute for the Future auszuprobieren.',
     'Dafür nennst du ein Thema, dessen Zukunft dich interessiert. Der Raum schreibt live auf, was dort heute als selbstverständlich gilt. Es sind keine 100, sondern rund 30 Sätze, aus heutiger Sicht in Deutschland. Diese Sätze kannst du dir dann anschauen.',
-    'Gehst du in die Mitte des Raumes, dreht der Raum die sieben wichtigsten Sätze um. Aus „Man bewirbt sich bei Firmen“ wird dann etwa „Firmen bewerben sich bei dir“. Wenn du eine Umkehrung anklickst, sucht der Raum eigenständig im Internet, ob es das irgendwo auf der Welt schon im Kleinen gibt.',
+    'Gehst du in die Mitte des Raumes, dreht der Raum die sieben Sätze um, deren Umkehrung er für am folgenreichsten hält. Aus „Man bewirbt sich bei Firmen“ wird dann etwa „Firmen bewerben sich bei dir“. Siehst du andere Sätze als wichtiger, sag es ihm. Wenn du eine Umkehrung anklickst, sucht der Raum eigenständig im Internet, ob es das irgendwo auf der Welt schon im Kleinen gibt.',
     'Danach kannst du mit dem Raum weiterreden: über dein Thema, über die Werkstatt oder über etwas ganz anderes.',
     'Dabei gilt: Nicht alles ist sinnvoll und logisch, manches wird unsinnig oder doppelt sein. Das gehört aber zum Spiel: Es geht nicht ums Vorhersagen, sondern darum, Annahmen sichtbar zu machen.'
   ];
@@ -4728,8 +4819,8 @@ if (TEXTSTART) {
     ctx.fillText('Der Raum', rand, y); y += 96;
     ctx.font = '400 27px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#3e352a';
     for (const absatz of SCHILD_ABSAETZE) {
-      for (const z of wrapLines(ctx, absatz, breite)) { ctx.fillText(z, rand, y); y += 38; }
-      y += 20;
+      for (const z of wrapLines(ctx, absatz, breite)) { ctx.fillText(z, rand, y); y += 37; }
+      y += 15;
     }
   }, 760, 1230);
   const rahmenPanel = addPanel(rahmenSt, SW, SH, tuerTextur(), 0, SY, { haloOp: 0.3 });
@@ -4743,7 +4834,7 @@ if (TEXTSTART) {
   };
   // Wer schon davor steht und liest, bekommt keinen Hinweis mitten über den Text
   const schildNah = () => Math.hypot(camera.position.x - RX, camera.position.z - (HALL.zEnd + 0.19)) < 2.4;
-  rahmenPanel.img.userData.action = { hud: () => schildNah() ? '' : (tuerStueckTex ? 'Das zwölfte Stück · ansehen' : 'Der Raum · Spielregeln lesen'), run: () => schildLesen() };
+  rahmenPanel.img.userData.action = { hud: () => schildNah() ? '' : 'Der Raum · Spielregeln lesen', run: () => schildLesen() };
   clickables.push(rahmenPanel.img);
   let rahmenKopfMat = null;
   {
@@ -5373,8 +5464,7 @@ if (TEXTSTART) {
       keimZeigen(k, k.keim);
       gs.stueck = { heute: k.text, umkehrung: k.umkehr, keim: k.keim, thema: rs.thema }; gs.phase = 'fertig';
       tuerZeigtStueck();
-      baumNeuesStueck(gs.stueck);
-      const amBaum = BAUM ? ' Deine Umkehrung hängt jetzt auch am Baum vor dem Raum.' : '';
+      const amBaum = '';
       if (k.keim) zeigeUmgedreht({
         kicker: ('Schon da · ' + [k.keim.quelle, k.keim.datum].filter(Boolean).join(' · ')),
         frage: k.keim.titel, unter: k.keim.satz + amBaum,
@@ -5409,6 +5499,7 @@ if (TEXTSTART) {
     if (!rs.live) { setTimeout(() => antwortDa('Hier antwortet live das Modell, kurz und mit einer Frage zurück. Es kennt dein Thema, die Umkehrungen und den Keim.'), 1400); return; }
     raumAnfrage('gespraech', {
       thema: rs.thema, verlauf: rs.verlauf.slice(-10),
+      heute: rs.karten.map(x => x.text).filter(Boolean).slice(0, 32),
       paare: rs.umkehr.map(x => ({ heute: x.text, umkehrung: x.umkehr })),
       gewaehlt: k ? { heute: k.text, umkehrung: k.umkehr } : null,
       keim: k && k.keim ? k.keim : null
@@ -5443,11 +5534,11 @@ if (TEXTSTART) {
     ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · EINTRETEN', w / 2, h * 0.86);
   }, 760, 1230);
   let tuerStueckTex = null;
+  // Das Stück bleibt im Raum und lässt sich als Bild sichern. Draußen hängt nichts: Das Schild behält die Spielregeln.
   const tuerZeigtStueck = () => {
-    if (!gs.stueck || BAUM) return;   // solange der Baum steht, hängt das Stück dort, und das Schild behält die Spielregeln
+    if (!gs.stueck) return;
     if (tuerStueckTex) tuerStueckTex.dispose();
     tuerStueckTex = tuerStueckTextur(gs.stueck);
-    rahmenPanel.imgMat.map = tuerStueckTex; rahmenPanel.imgMat.needsUpdate = true;
   };
   const bildSichern = () => {
     if (!tuerStueckTex) return;
@@ -5548,16 +5639,9 @@ if (TEXTSTART) {
   // Mit Esc oder „Zurück in die Werkstatt“: hinausgehen lassen
   function raumVerlassen() {
     if (!raumDrinnen || raumWechsel) return;
-    const draussen = new THREE.Vector3(THREE.MathUtils.clamp(camera.position.x, -PASS, PASS) * 0.4, EYE, HALL.zEnd + (gs.stueck ? 1.2 : 2.6));
+    const draussen = new THREE.Vector3(THREE.MathUtils.clamp(camera.position.x, -PASS, PASS) * 0.4, EYE, HALL.zEnd + 2.6);
     raumVerlassenGehend();
-    // Ist ein Stück entstanden, dreht man sich draußen zur Tafel neben dem Durchgang: Dort hängt es jetzt
-    const zurTafel = () => {
-      // Mit Baum: zum Baum, an dem jetzt die Umkehrung hängt; sonst zum Schild links vom Durchgang
-      const p = BAUM ? new THREE.Vector3(BAUM.x + 2.4, EYE, BAUM.z - 1.9) : new THREE.Vector3(RX + 0.9, EYE, HALL.zEnd + 2.3);
-      const ziel = BAUM ? new THREE.Vector3(BAUM.x + 0.6, 1.55, BAUM.z + 0.2) : new THREE.Vector3(RX, SY, HALL.zEnd + 0.19);
-      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, ziel), t: 0, dauer: 1.4 };
-    };
-    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: draussen, zielQ: blickAuf(draussen, new THREE.Vector3(draussen.x, EYE - 0.05, HALL.zEnd + 9)), t: 0, dauer: gs.stueck ? 1.1 : 1.5, danach: gs.stueck ? zurTafel : null };
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: draussen, zielQ: blickAuf(draussen, new THREE.Vector3(draussen.x, EYE - 0.05, HALL.zEnd + 9)), t: 0, dauer: 1.5, danach: null };
   }
   addEventListener('keydown', e => { if (raumDrinnen && e.key === 'Escape') raumVerlassen(); });
 
@@ -5964,21 +6048,8 @@ if (TEXTSTART) {
   const zettel = [];
   const zMass = { blick: 0, weg: 0, bereit: false };
   const zLetzteQ = new THREE.Quaternion(), zLetzteP = new THREE.Vector3();
-  const zettelTextur = (text, gross) => {
-    const W = 1024, pad = 50, gr = gross ? 84 : 64, lh = Math.round(gr * 1.24);
-    const f = (gross ? '600 ' : '500 ') + gr + 'px "IBM Plex Sans", sans-serif';
-    const m = document.createElement('canvas').getContext('2d'); m.font = f;
-    const zeilen = wrapLines(m, text, W - pad * 2);
-    const H = Math.ceil(pad * 2 + (zeilen.length - 1) * lh + gr + 10);
-    const tex = canvasTexture((ctx, w, h) => {
-      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#B49A62'; ctx.fillRect(0, 0, w, 8);
-      ctx.font = f; ctx.fillStyle = PAL.cInk; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      let y = pad + 4;
-      for (const z of zeilen) { ctx.fillText(z, w / 2, y); y += lh; }
-    }, W, H);
-    return { tex, aspect: W / H };
-  };
+  // Derselbe Zettel wie im Raum: Kopfzeile in Mono, Satz links, gleiches Papier, gleiche Breite
+  const zettelTextur = (text, gross) => blatt([{ t: 'SO GEHT ES', f: MONO_(26), c: PAL.cSoft, lh: 36, mono: true }, { t: text, f: SANS_(600, gross ? 58 : 52), c: PAL.cInk, lh: gross ? 70 : 64, vor: 12 }]);
   const zettelPunkt = (z, o) => { o.set((Math.random() - 0.5) * z.b * 0.92, (Math.random() - 0.5) * z.h * 0.85, 0); return z.mesh.localToWorld(o); };
   // text, Abstand vor der Kamera, seitlich, Höhe, Breite in Metern, groß, Verzögerung, wann er zerfällt
   const zettelNeu = (text, d, seit, hoch, breite, gross, verzug, wann) => {
@@ -5988,12 +6059,16 @@ if (TEXTSTART) {
     const hw = Math.max(0.6, halfWAt(p.z) - breite / 2 - 0.25);
     p.x = THREE.MathUtils.clamp(p.x, -hw, hw); p.y = hoch;
     const { tex, aspect } = zettelTextur(text, gross);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, color: 0xeeeeee });
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite / aspect), mat);
     mesh.position.copy(p); mesh.renderOrder = 7; mesh.visible = false;
+    // Rückseite wie im Raum: schlichtes Papier
+    const rueck = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color: 0xe4d8bf, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
+    rueck.rotation.y = Math.PI; rueck.position.z = -0.003; mesh.add(rueck);
     mesh.rotation.set(0, Math.atan2(camera.position.x - p.x, camera.position.z - p.z), 0);
     scene.add(mesh); mesh.updateMatrixWorld(true);
-    const z = { text, mesh, mat, k: 0, ziel: 0, start: rz + verzug, wann, weg: false, b: breite, h: breite / aspect, y0: hoch, phase: Math.random() * 6.28 };
+    const z = { text, mesh, mat, rueck, k: 0, ziel: 0, start: rz + verzug, wann, weg: false, b: breite, h: breite / aspect, y0: hoch, phase: Math.random() * 6.28,
+      kippX: (Math.random() - 0.5) * 0.1, kippZ: (Math.random() - 0.5) * 0.08 };
     // Zusammensetzen: Splitter fliegen aus einer Wolke um den Zettel herein
     strom(gross ? 80 : 55, o => o.copy(p).add(_v.set((Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 2.6, (Math.random() - 0.5) * 3.5)), o => zettelPunkt(z, o), verzug, 1.1);
     zettel.push(z);
@@ -6021,13 +6096,14 @@ if (TEXTSTART) {
         if (window.__raumDrinnen || nah || (rz >= z.start + 1.8 && z.wann && z.wann())) zettelWeg(z);
       }
       z.k += (z.ziel - z.k) * Math.min(1, dt * (z.ziel ? 2.4 : 7));
-      z.mat.opacity = z.k;
+      z.mat.opacity = z.rueck.material.opacity = z.k;
       z.mesh.visible = z.k > 0.003;
       if (z.mesh.visible) {
+        // Leicht schräg und schwebend wie die Zettel im Raum, zur Kamera gedreht
         z.mesh.position.y = z.y0 + Math.sin(rz * 0.9 + z.phase) * 0.03;
-        z.mesh.rotation.set(0, Math.atan2(camera.position.x - z.mesh.position.x, camera.position.z - z.mesh.position.z), 0);
+        z.mesh.rotation.set(z.kippX + Math.sin(rz * 0.6 + z.phase) * 0.02, Math.atan2(camera.position.x - z.mesh.position.x, camera.position.z - z.mesh.position.z), z.kippZ, 'YXZ');
       }
-      if (z.weg && z.k < 0.004) { scene.remove(z.mesh); z.mesh.geometry.dispose(); z.mat.map.dispose(); z.mat.dispose(); zettel.splice(i, 1); }
+      if (z.weg && z.k < 0.004) { scene.remove(z.mesh); z.mesh.geometry.dispose(); z.mat.map.dispose(); z.mat.dispose(); z.rueck.material.dispose(); zettel.splice(i, 1); }
     }
   });
   window.__zettel = () => zettel.map(z => ({ text: z.text, k: +z.k.toFixed(2), weg: z.weg })).concat([{ mass: { blick: +zMass.blick.toFixed(2), weg: +zMass.weg.toFixed(2) } }]);
@@ -6036,21 +6112,21 @@ if (TEXTSTART) {
       // Am Handy gibt es nichts einzufangen: gleich los, zwei Zettel
       noLockMode = true; paused = false;
       zMass.blick = 0; zMass.weg = 0; zMass.bereit = true;
-      zettelNeu('Wischen: umschauen', 3.4, 0, EYE + 0.2, 1.25, false, 0.2, () => zMass.blick > 0.35);
-      zettelNeu('Tippen: hingehen oder öffnen', 3.4, 0, EYE - 0.2, 1.25, false, 0.7, () => zMass.weg > 1.2 || window.__zettelGeoeffnet);
+      zettelNeu('Wischen: umschauen', 3.0, -0.12, EYE + 0.26, 1.3, false, 0.2, () => zMass.blick > 0.35);
+      zettelNeu('Tippen: hingehen oder öffnen', 3.0, 0.12, EYE - 0.26, 1.3, false, 0.7, () => zMass.weg > 1.2 || window.__zettelGeoeffnet);
       losExtras();
       return;
     }
     losOffen = true; paused = false;
-    zettelNeu('Klick, um loszugehen', 3.0, 0, EYE - 0.08, 1.5, true, 0.2, () => controls.isLocked || noLockMode);
+    zettelNeu('Klick, um loszugehen', 2.7, 0, EYE - 0.08, 1.3, true, 0.2, () => controls.isLocked || noLockMode);
   };
   // Nach dem Klick: die nächsten Zettel
   const zettelWeiter = () => {
     zMass.blick = 0; zMass.weg = 0; zMass.bereit = true;
-    // Übereinander, wo eben noch der erste Zettel hing: vor der dunklen Öffnung gut lesbar
-    zettelNeu(noLockMode ? 'Ziehen: umschauen' : 'Maus bewegen: umschauen', 3.2, 0, EYE + 0.2, 1.6, false, 0.35, () => zMass.blick > 0.45);
-    zettelNeu('Pfeiltasten oder WASD: gehen', 3.2, 0, EYE - 0.2, 1.6, false, 0.6, () => zMass.weg > 1.6);
-    zettelNeu('Stücke anklicken: öffnen, abspielen, ausprobieren', 8.5, -0.4, EYE + 0.05, 1.5, false, 1.2, () => window.__zettelGeoeffnet);
+    // Leicht versetzt, wo eben noch der erste Zettel hing, vor der dunklen Öffnung
+    zettelNeu(noLockMode ? 'Ziehen: umschauen' : 'Maus bewegen: umschauen', 2.9, -0.4, EYE + 0.3, 1.3, false, 0.35, () => zMass.blick > 0.45);
+    zettelNeu('Pfeiltasten oder WASD: gehen', 3.1, 0.4, EYE - 0.26, 1.3, false, 0.6, () => zMass.weg > 1.6);
+    zettelNeu('Stücke anklicken: öffnen, abspielen, ausprobieren', 8.5, -0.4, EYE + 0.05, 1.3, false, 1.2, () => window.__zettelGeoeffnet);
   };
   // Klick irgendwo fängt die Maus ein, solange der erste Zettel steht (nicht auf Knöpfen und Links)
   addEventListener('click', e => {
@@ -6338,12 +6414,12 @@ const klang = (() => {
     let d = raum.letzter + [1, 1, 2, -1, 1, -2][Math.floor(Math.random() * 6)];
     if (d > 8) d -= 4; if (d < 0) d += 3;
     raum.letzter = d; raum.grade.push(d);
-    ton(LEITER[d], 0.05, ctx.currentTime + verzug + Math.random() * 0.05);
+    ton(LEITER[d], 0.085, ctx.currentTime + verzug + Math.random() * 0.05);
   }
   // Beim Umdrehen: die letzten sieben Töne gespiegelt. Was aufstieg, fällt jetzt.
   function umkehrToene() {
     const g = raum.grade.slice(-7); while (g.length < 7) g.unshift(4);
-    g.forEach((d, i) => ton(LEITER[8 - d], 0.055, ctx.currentTime + 0.9 + i * 0.48, 5));
+    g.forEach((d, i) => ton(LEITER[8 - d], 0.095, ctx.currentTime + 0.9 + i * 0.48, 5));
   }
   // Der Grundklang: drei leise Sinustöne, je doppelt und minimal verstimmt, damit er langsam atmet
   function droneAn() {
@@ -6351,9 +6427,9 @@ const klang = (() => {
     const t0 = ctx.currentTime;
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 4);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.3;
-    const atem = ctx.createGain(); atem.gain.value = 0.016;
+    const atem = ctx.createGain(); atem.gain.value = 0.024;
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.08;
-    const lfoG = ctx.createGain(); lfoG.gain.value = 0.006; lfo.connect(lfoG); lfoG.connect(atem.gain);
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.009; lfo.connect(lfoG); lfoG.connect(atem.gain);
     const oscs = [lfo];
     for (const [f, v] of [[146.83, 1], [147.05, 0.8], [220, 0.6], [220.3, 0.45], [329.63, 0.3]]) {
       const o = ctx.createOscillator(); o.frequency.value = f;
