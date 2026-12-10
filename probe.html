@@ -1385,7 +1385,9 @@ LAMPEN_Z.forEach(z => {
     stripMeshes.push(glut);
   });
 });
-// Zu den Leuchtpunkten ein dunkler Ring, damit sie an der hellen Decke als Leuchten lesbar sind
+// Zu den Leuchtpunkten ein dunkler Ring, damit sie an der hellen Decke als Leuchten lesbar sind.
+// Die Ringe gehören zur Decke: Sie sind nur zu sehen, wenn die Decke da ist, nicht schon im Plan zu Beginn.
+let deckRinge = null;
 if (GEBACKEN) {
   // Etwas Abstand zur Decke und Vorrang in der Tiefe, sonst flackern die Ringe auf Handys mit der Decke
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x15120f, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
@@ -1393,6 +1395,8 @@ if (GEBACKEN) {
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), eins = new THREE.Vector3(1, 1, 1);
   let i = 0;
   LAMPEN_Z.forEach(z => [-1.6, 1.6].forEach(x => { ringe.setMatrixAt(i++, m4.compose(new THREE.Vector3(x, HALL.height - 0.025, z), q4, eins)); }));
+  ringe.visible = false;
+  deckRinge = ringe;
   building.add(ringe);
 }
 
@@ -1686,6 +1690,7 @@ function applyAufbau(kAuf) {
   rasterMat.opacity = 1 - kS;
   raster.visible = kS < 1;
   ceiling.visible = kS >= 1 && camera.position.y < HALL.height - 0.3 && (!alsFragment || kW > 0);
+  if (deckRinge) deckRinge.visible = ceiling.visible;
   if (vigEl) vigEl.style.opacity = kS;
   hemi.intensity = HEMI_MAX * kL;
   innenLights.forEach(l => { l.intensity = l.userData.base * kL; });
@@ -4193,8 +4198,10 @@ function finishIntro() {
   fpsProbe = 0;
   fpsBuf.length = 0;
   const hint = document.getElementById('hint');
-  hint.style.opacity = 1;
-  setTimeout(() => { hint.style.opacity = 0; }, 7000);
+  if (!window.__zettelModus) {
+    hint.style.opacity = 1;
+    setTimeout(() => { hint.style.opacity = 0; }, 7000);
+  }
   document.getElementById('aim').style.display = 'block';
   losZeigen();
   setTimeout(() => {
@@ -4252,6 +4259,7 @@ function runAction(obj) {
   const now = performance.now();
   if (now - lastActionT < 350) return;
   lastActionT = now;
+  window.__zettelGeoeffnet = true;   // für die Zettel am Eingang: ein Stück ist geöffnet
   const st = obj.userData.st;
   if (st && st.ex && st.ex.id && window.__geoeffnet) window.__geoeffnet.add(st.ex.id);
   obj.userData.action.run();
@@ -4680,7 +4688,8 @@ if (TEXTSTART) {
   // ------------------------------------------------------------- Die Tür zum Raum
   // Links neben dem Durchgang in der Stirnwand hängt eine Tafel aus Splittern. Sie sagt, was im Raum
   // dahinter geschieht, und zeigt nach dem Besuch das Stück, das dort entstanden ist.
-  const RX = -4.85, RW = 1.7, RH = 2.75, RY = RH / 2 + 0.02;
+  // Das Schild hängt näher am Durchgang, unter dem Wandfluter bei x = -3,4, damit man es auf dem Weg hinein liest
+  const RX = -3.4, RW = 1.7, RH = 2.75, RY = RH / 2 + 0.02;
   // Das Schild hängt in Augenhöhe an der Wand und steht nicht wie eine Tür auf dem Boden
   const SW = 1.1, SH = SW * 1230 / 760, SY = 1.5;
   const rahmenSt = (() => {
@@ -5945,13 +5954,124 @@ if (TEXTSTART) {
     if (!offen && wegTeile.every(t => t.mat.opacity < 0.004)) { for (const t of wegTeile) { scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mat.dispose(); } wegTeile.length = 0; }
   });
   let losOffen = false;
+
+  // ------------------------------------------------------------- Zettel statt Startbildschirm
+  // Kein eigener Bildschirm mehr: Im Gang setzen sich ein paar helle Zettel aus Splittern zusammen,
+  // wie später die Sätze im zwölften Raum. Jeder zerfällt, sobald man tut, was draufsteht, oder wenn man
+  // hindurchgeht. Die Steuerung bleibt: Am Rechner fängt ein Klick die Maus ein. Mit ?zettel=0 der alte Bildschirm.
+  const ZETTEL = !FUEHRUNG && HOLEN && _wahl.get('zettel') !== '0';
+  window.__zettelModus = ZETTEL;
+  const zettel = [];
+  const zMass = { blick: 0, weg: 0, bereit: false };
+  const zLetzteQ = new THREE.Quaternion(), zLetzteP = new THREE.Vector3();
+  const zettelTextur = (text, gross) => {
+    const W = 1024, pad = 50, gr = gross ? 84 : 64, lh = Math.round(gr * 1.24);
+    const f = (gross ? '600 ' : '500 ') + gr + 'px "IBM Plex Sans", sans-serif';
+    const m = document.createElement('canvas').getContext('2d'); m.font = f;
+    const zeilen = wrapLines(m, text, W - pad * 2);
+    const H = Math.ceil(pad * 2 + (zeilen.length - 1) * lh + gr + 10);
+    const tex = canvasTexture((ctx, w, h) => {
+      ctx.fillStyle = PAL.cPaper; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#B49A62'; ctx.fillRect(0, 0, w, 8);
+      ctx.font = f; ctx.fillStyle = PAL.cInk; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      let y = pad + 4;
+      for (const z of zeilen) { ctx.fillText(z, w / 2, y); y += lh; }
+    }, W, H);
+    return { tex, aspect: W / H };
+  };
+  const zettelPunkt = (z, o) => { o.set((Math.random() - 0.5) * z.b * 0.92, (Math.random() - 0.5) * z.h * 0.85, 0); return z.mesh.localToWorld(o); };
+  // text, Abstand vor der Kamera, seitlich, Höhe, Breite in Metern, groß, Verzögerung, wann er zerfällt
+  const zettelNeu = (text, d, seit, hoch, breite, gross, verzug, wann) => {
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); f.y = 0;
+    if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
+    const p = camera.position.clone().addScaledVector(f, d).addScaledVector(new THREE.Vector3(-f.z, 0, f.x), seit);
+    const hw = Math.max(0.6, halfWAt(p.z) - breite / 2 - 0.25);
+    p.x = THREE.MathUtils.clamp(p.x, -hw, hw); p.y = hoch;
+    const { tex, aspect } = zettelTextur(text, gross);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, color: 0xeeeeee });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(breite, breite / aspect), mat);
+    mesh.position.copy(p); mesh.renderOrder = 7; mesh.visible = false;
+    mesh.rotation.set(0, Math.atan2(camera.position.x - p.x, camera.position.z - p.z), 0);
+    scene.add(mesh); mesh.updateMatrixWorld(true);
+    const z = { text, mesh, mat, k: 0, ziel: 0, start: rz + verzug, wann, weg: false, b: breite, h: breite / aspect, y0: hoch, phase: Math.random() * 6.28 };
+    // Zusammensetzen: Splitter fliegen aus einer Wolke um den Zettel herein
+    strom(gross ? 80 : 55, o => o.copy(p).add(_v.set((Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 2.6, (Math.random() - 0.5) * 3.5)), o => zettelPunkt(z, o), verzug, 1.1);
+    zettel.push(z);
+    return z;
+  };
+  const zettelWeg = z => {
+    if (z.weg) return;
+    z.weg = true; z.ziel = 0;
+    strom(45, o => zettelPunkt(z, o), o => { zettelPunkt(z, o); o.x += (Math.random() - 0.5) * 2.4; o.y += 0.5 + Math.random() * 1.8; o.z += (Math.random() - 0.5) * 2.4; return o; }, 0, 1.4, { ein: false });
+  };
+  sonderTicks.push(dt => {
+    if (!zettel.length) return;
+    // Wie viel hat man sich umgesehen, wie weit ist man gegangen
+    if (zMass.bereit && dt > 0) {
+      // Blicken zählt nur von Hand, Gehen auch beim Hingehen per Tippen oder Klick
+      const a = camera.quaternion.angleTo(zLetzteQ); if (a < 0.4 && !holFlug) zMass.blick += a;
+      const s = Math.hypot(camera.position.x - zLetzteP.x, camera.position.z - zLetzteP.z); if (s < 1) zMass.weg += s;
+    }
+    zLetzteQ.copy(camera.quaternion); zLetzteP.copy(camera.position);
+    for (let i = zettel.length - 1; i >= 0; i--) {
+      const z = zettel[i];
+      if (!z.weg && rz >= z.start + 0.8) {
+        z.ziel = 1;
+        const nah = Math.hypot(camera.position.x - z.mesh.position.x, camera.position.z - z.mesh.position.z) < 1.1;
+        if (window.__raumDrinnen || nah || (rz >= z.start + 1.8 && z.wann && z.wann())) zettelWeg(z);
+      }
+      z.k += (z.ziel - z.k) * Math.min(1, dt * (z.ziel ? 2.4 : 7));
+      z.mat.opacity = z.k;
+      z.mesh.visible = z.k > 0.003;
+      if (z.mesh.visible) {
+        z.mesh.position.y = z.y0 + Math.sin(rz * 0.9 + z.phase) * 0.03;
+        z.mesh.rotation.set(0, Math.atan2(camera.position.x - z.mesh.position.x, camera.position.z - z.mesh.position.z), 0);
+      }
+      if (z.weg && z.k < 0.004) { scene.remove(z.mesh); z.mesh.geometry.dispose(); z.mat.map.dispose(); z.mat.dispose(); zettel.splice(i, 1); }
+    }
+  });
+  window.__zettel = () => zettel.map(z => ({ text: z.text, k: +z.k.toFixed(2), weg: z.weg })).concat([{ mass: { blick: +zMass.blick.toFixed(2), weg: +zMass.weg.toFixed(2) } }]);
+  const zettelStart = () => {
+    if (window.__handy) {
+      // Am Handy gibt es nichts einzufangen: gleich los, zwei Zettel
+      noLockMode = true; paused = false;
+      zMass.blick = 0; zMass.weg = 0; zMass.bereit = true;
+      zettelNeu('Wischen: umschauen', 3.4, 0, EYE + 0.2, 1.25, false, 0.2, () => zMass.blick > 0.35);
+      zettelNeu('Tippen: hingehen oder öffnen', 3.4, 0, EYE - 0.2, 1.25, false, 0.7, () => zMass.weg > 1.2 || window.__zettelGeoeffnet);
+      losExtras();
+      return;
+    }
+    losOffen = true; paused = false;
+    zettelNeu('Klick, um loszugehen', 3.0, 0, EYE - 0.08, 1.5, true, 0.2, () => controls.isLocked || noLockMode);
+  };
+  // Nach dem Klick: die nächsten Zettel
+  const zettelWeiter = () => {
+    zMass.blick = 0; zMass.weg = 0; zMass.bereit = true;
+    // Übereinander, wo eben noch der erste Zettel hing: vor der dunklen Öffnung gut lesbar
+    zettelNeu(noLockMode ? 'Ziehen: umschauen' : 'Maus bewegen: umschauen', 3.2, 0, EYE + 0.2, 1.6, false, 0.35, () => zMass.blick > 0.45);
+    zettelNeu('Pfeiltasten oder WASD: gehen', 3.2, 0, EYE - 0.2, 1.6, false, 0.6, () => zMass.weg > 1.6);
+    zettelNeu('Stücke anklicken: öffnen, abspielen, ausprobieren', 8.5, -0.4, EYE + 0.05, 1.5, false, 1.2, () => window.__zettelGeoeffnet);
+  };
+  // Klick irgendwo fängt die Maus ein, solange der erste Zettel steht (nicht auf Knöpfen und Links)
+  addEventListener('click', e => {
+    if (!ZETTEL || !losOffen || window.__handy) return;
+    if (e.target && e.target.closest && e.target.closest('button, a, input, textarea, #resume')) return;
+    losGehen();
+  }, true);
+
+  const losExtras = () => {
+    if (fuehrungWahl) { const w = fuehrungWahl; fuehrungWahl = ''; setTimeout(() => fuehrungStart(w), 900); }
+    if (HOLEN && window.__handy && raumWach) fragKnopf.style.display = 'block';
+  };
   const losZu = () => {
     if (!losOffen) return;
     losOffen = false; los.style.display = 'none';
-    const hint = document.getElementById('hint');
-    hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 7000);
-    if (fuehrungWahl) { const w = fuehrungWahl; fuehrungWahl = ''; setTimeout(() => fuehrungStart(w), 900); }
-    if (HOLEN && window.__handy && raumWach) fragKnopf.style.display = 'block';
+    if (ZETTEL) zettelWeiter();
+    else {
+      const hint = document.getElementById('hint');
+      hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 7000);
+    }
+    losExtras();
   };
   const losGehen = () => {
     if (!losOffen) return;
@@ -5960,8 +6080,9 @@ if (TEXTSTART) {
   };
   losZeigen = () => {
     if (controls.isLocked || noLockMode) return;
-    losOffen = true; paused = true; los.style.display = 'flex';
     document.getElementById('hint').style.opacity = 0;
+    if (ZETTEL) { zettelStart(); return; }
+    losOffen = true; paused = true; los.style.display = 'flex';
   };
   if (!FUEHRUNG) los.addEventListener('click', losGehen);
   addEventListener('keydown', e => { if (losOffen && e.code === 'Enter') { e.preventDefault(); losGehen(); } });
