@@ -4681,6 +4681,8 @@ if (TEXTSTART) {
   // Links neben dem Durchgang in der Stirnwand hängt eine Tafel aus Splittern. Sie sagt, was im Raum
   // dahinter geschieht, und zeigt nach dem Besuch das Stück, das dort entstanden ist.
   const RX = -4.85, RW = 1.7, RH = 2.75, RY = RH / 2 + 0.02;
+  // Das Schild hängt in Augenhöhe an der Wand und steht nicht wie eine Tür auf dem Boden
+  const SW = 1.1, SH = SW * 1230 / 760, SY = 1.5;
   const rahmenSt = (() => {
     const g = new THREE.Group();
     g.position.set(RX, 0, HALL.zEnd + 0.19);
@@ -4695,37 +4697,44 @@ if (TEXTSTART) {
     };
     return st;
   })();
-  const TUER_TEXT = 'Was gilt heute als selbstverständlich? Der Raum schreibt es live auf und dreht es um.';
+  // Das Schild des Raums: helles Papier wie bei den anderen Stücken, mit den Spielregeln
+  const SCHILD_ABSAETZE = [
+    'Dieser Raum bietet die Möglichkeit, das Instrument „100 Ways Anything Could Be Different“ des Institute for the Future auszuprobieren.',
+    'Dafür nennst du ein Thema, dessen Zukunft dich interessiert. Der Raum schreibt live auf, was dort heute als selbstverständlich gilt. Es sind keine 100, sondern rund 30 Sätze, aus heutiger Sicht in Deutschland. Diese Sätze kannst du dir dann anschauen.',
+    'Gehst du in die Mitte des Raumes, dreht der Raum die sieben wichtigsten Sätze um. Aus „Man bewirbt sich bei Firmen“ wird dann etwa „Firmen bewerben sich bei dir“. Wenn du eine Umkehrung anklickst, sucht der Raum eigenständig im Internet, ob es das irgendwo auf der Welt schon im Kleinen gibt.',
+    'Danach kannst du mit dem Raum weiterreden: über dein Thema, über die Werkstatt oder über etwas ganz anderes.',
+    'Dabei gilt: Nicht alles ist sinnvoll und logisch, manches wird unsinnig oder doppelt sein. Das gehört aber zum Spiel: Es geht nicht ums Vorhersagen, sondern darum, Annahmen sichtbar zu machen.'
+  ];
   const tuerTextur = () => canvasTexture((ctx, w, h) => {
-    ctx.fillStyle = '#100d0a'; ctx.fillRect(0, 0, w, h);
-    // Ein Mosaik aus Splittern, zur Mitte hin dichter
-    let saat = 77;
-    const zuf = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
-    for (let i = 0; i < 620; i++) {
-      const x = zuf() * w, y = zuf() * h;
-      const mitte = 1 - Math.min(1, Math.hypot((x / w - 0.5) * 1.6, y / h - 0.5) * 1.6);
-      ctx.fillStyle = 'rgba(242,217,168,' + (0.04 + 0.3 * mitte * zuf()).toFixed(3) + ')';
-      ctx.save(); ctx.translate(x, y); ctx.rotate(zuf() * Math.PI);
-      ctx.fillRect(-(4 + zuf() * 14), -(1 + zuf() * 3), 8 + zuf() * 28, 2 + zuf() * 6);
-      ctx.restore();
+    ctx.fillStyle = '#EFE8DA'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#B49A62'; ctx.fillRect(0, 0, w, 10);
+    ctx.textBaseline = 'top';
+    const rand = 56, breite = w - rand * 2;
+    let y = 64;
+    ctx.font = '500 24px "IBM Plex Mono", monospace'; ctx.fillStyle = '#7a6a4a';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText('DAS ZWÖLFTE STÜCK · LIVE', rand, y); y += 48;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = '600 58px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#2a241c';
+    ctx.fillText('Der Raum', rand, y); y += 96;
+    ctx.font = '400 27px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#3e352a';
+    for (const absatz of SCHILD_ABSAETZE) {
+      for (const z of wrapLines(ctx, absatz, breite)) { ctx.fillText(z, rand, y); y += 38; }
+      y += 20;
     }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    let y = h * 0.34;
-    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#D9B978';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-    ctx.fillText('DAS ZWÖLFTE STÜCK', w / 2, y); y += 74;
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-    ctx.font = '400 46px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#EFE6D4';
-    ctx.shadowColor = 'rgba(10,8,5,0.9)'; ctx.shadowBlur = 16;
-    for (const z of wrapLines(ctx, TUER_TEXT, w - 140)) { ctx.fillText(z, w / 2, y); y += 62; }
-    ctx.shadowBlur = 0;
-    ctx.font = '500 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#B49A62';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-    ctx.fillText((window.__handy ? 'TIPPEN' : 'KLICK') + ' · EINTRETEN', w / 2, h * 0.8);
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   }, 760, 1230);
-  const rahmenPanel = addPanel(rahmenSt, RW, RH, tuerTextur(), 0, RY, { haloOp: 0.45, dunkel: true });
-  rahmenPanel.img.userData.action = { hud: () => 'Der Raum · eintreten', run: () => raumBetreten() };
+  const rahmenPanel = addPanel(rahmenSt, SW, SH, tuerTextur(), 0, SY, { haloOp: 0.3 });
+  // Klick aufs Schild: davor stellen und lesen. Hinein geht es durch den Durchgang.
+  const schildLesen = () => {
+    tafelnZurueck();
+    const hw = halfWAt(HALL.zEnd + 1.7) - 0.45;
+    const p = new THREE.Vector3(Math.max(RX + 0.15, -hw), EYE, HALL.zEnd + 0.19 + 1.55);
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, new THREE.Vector3(RX, SY + 0.05, HALL.zEnd + 0.19)), t: 0, dauer: 1.2 + camera.position.distanceTo(p) / 16 };
+    vel.set(0, 0, 0);
+  };
+  // Wer schon davor steht und liest, bekommt keinen Hinweis mitten über den Text
+  const schildNah = () => Math.hypot(camera.position.x - RX, camera.position.z - (HALL.zEnd + 0.19)) < 2.4;
+  rahmenPanel.img.userData.action = { hud: () => schildNah() ? '' : (tuerStueckTex ? 'Das zwölfte Stück · ansehen' : 'Der Raum · Spielregeln lesen'), run: () => schildLesen() };
   clickables.push(rahmenPanel.img);
   let rahmenKopfMat = null;
   {
@@ -4754,7 +4763,7 @@ if (TEXTSTART) {
   // Wie beim Wesen in Nachtlicht: Der Atem ist ungleichmäßig, kurz ein und lang aus. Der Schein atmet zuerst,
   // die Schrift etwas später, die kreisenden Splitter noch später. Bei Ereignissen ein Puls mit zwei Wellen.
   const TAU = Math.PI * 2;
-  const rahmenMitte = new THREE.Vector3(RX, RY, HALL.zEnd + 0.19);
+  const rahmenMitte = new THREE.Vector3(RX, SY, HALL.zEnd + 0.19);
   const rahmenHalo = rahmenSt.group.children.find(c => c.material === rahmenSt.haloMats[0]);
   const welleTex = canvasTexture((ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
@@ -4818,61 +4827,16 @@ if (TEXTSTART) {
     rahmenSt.holBlitz = Math.max(0, rahmenSt.holBlitz - dt * 0.8);
     rahmenSt.setK(rahmenK);
     // Schein, Schrift, Bild
-    const schein = 1 + wach * (1.0 + 0.9 * atem) + 2.4 * rahmenSt.holBlitz;
+    const schein = 1;
     for (const m of rahmenSt.haloMats) m.opacity = m.userData.maxOp * 0.72 * rahmenK * schein;
     if (rahmenHalo) rahmenHalo.scale.setScalar(1 + wach * 0.05 * (1 + atemSpaet) + 0.08 * rahmenAtem.kick);
     if (rahmenKopfMat) rahmenKopfMat.opacity = 0.95 * rahmenK * (1 - wach * 0.22 * (0.5 - 0.5 * atemSpaet));
-    rahmenPanel.imgMat.color.setScalar(1 + 0.25 * rahmenSt.holBlitz + (gebaut ? 0 : 0.05 * wach * (1 + atem)));
+    rahmenPanel.imgMat.color.setScalar(1);
     // Bemerken: einmal ein Puls und ein Hinweis, danach in Ruhe ab und zu ein leiser Herzschlag
     if (!rahmenAtem.bemerkt && rahmenAtem.wach > 0.5 && d < 14 && !raumDrinnen) { rahmenAtem.bemerkt = true; pulsRahmen(1); if (!gs.stueck) hinweisZeigen(); }
-    // Wellen
-    for (const w of wellen) {
-      w.t += dt;
-      const u = w.t / 1.8;
-      if (u < 0 || u > 1) { w.mesh.visible = false; continue; }
-      const e = 1 - Math.pow(1 - u, 3), off = 1.3 * e;
-      w.mesh.visible = true;
-      w.mesh.scale.set(1 + off / (RW + 0.25), 1 + off / (RH + 0.25), 1);
-      w.m.opacity = w.s * 0.6 * (1 - u) * (1 - u) * rahmenK;
-    }
-    // Splitter auf ihren Bahnen
-    const sichtbar = rahmenK * wach;
-    if (sichtbar < 0.01) { bahnMesh.visible = false; return; }
-    const amRand = gebaut ? 1 : THREE.MathUtils.smoothstep(13 - d, 0, 5);
-    const zusammen = false ? 0.45 : 1;
-    const RAND_W = RW / 2 + 0.2, RAND_H = RH / 2 + 0.2, UMFANG = 4 * (RAND_W + RAND_H);
-    const anzahl = gebaut ? 14 : BAHN_N;
-    let n = 0;
-    for (let i = 0; i < anzahl; i++) {
-      const b = bahnen[i];
-      b.ph += dt * b.w * (false ? 2.6 : 1);
-      const r = zusammen * (1 + 0.35 * rahmenAtem.kick) * (1 + 0.04 * Math.sin(bx - 1.5));
-      const ex = Math.cos(b.ph) * b.a * r, ey = Math.sin(b.ph) * b.a * b.q * r;
-      const ck = Math.cos(b.kipp), sk = Math.sin(b.kipp);
-      _p.set(rahmenMitte.x + b.cx * r + ck * ex - sk * ey, rahmenMitte.y + b.cy * r + sk * ex + ck * ey, rahmenMitte.z + b.z);
-      if (amRand > 0.001 && gs.phase !== 'baut') {
-        // Punkt auf einem Rechteck knapp außerhalb des Rahmens, die Splitter wandern daran entlang
-        let u = ((b.ph / TAU + b.verz) % 1 + 1) % 1 * UMFANG, rx, ry;
-        if (u < 2 * RAND_W) { rx = -RAND_W + u; ry = RAND_H; }
-        else if ((u -= 2 * RAND_W) < 2 * RAND_H) { rx = RAND_W; ry = RAND_H - u; }
-        else if ((u -= 2 * RAND_H) < 2 * RAND_W) { rx = RAND_W - u; ry = -RAND_H; }
-        else { u -= 2 * RAND_W; rx = -RAND_W; ry = -RAND_H + u; }
-        _v.set(rahmenMitte.x + rx + (b.cx * 0.12), rahmenMitte.y + ry + (b.cy * 0.12), rahmenMitte.z + 0.08 + b.z * 0.3);
-        _p.lerp(_v, amRand);
-      }
-      _e.set(b.rx + rz * b.dr, b.ry + rz * b.dr * 0.7, 0); _q.setFromEuler(_e);
-      _s.set(b.gr, b.h, 1);
-      _m.compose(_p, _q, _s);
-      bahnMesh.setMatrixAt(n, _m);
-      const hell = sichtbar * (gebaut ? 0.35 : 0.8) * (0.5 + 0.5 * (0.5 + 0.5 * Math.sin(bx - 1.5 + b.verz * 2.5)));
-      _c.copy(b.farbe).multiplyScalar(hell * 2.0);
-      bahnMesh.setColorAt(n, _c);
-      n++;
-    }
-    bahnMesh.count = n;
-    bahnMesh.instanceMatrix.needsUpdate = true;
-    bahnMesh.instanceColor.needsUpdate = true;
-    bahnMesh.visible = n > 0;
+    // Das Schild bleibt ruhig: keine Wellen und keine kreisenden Splitter mehr
+    for (const w of wellen) w.mesh.visible = false;
+    bahnMesh.visible = false;
   };
 
   // ------------------------------------------------------------- Der Raum hinter der Tür
@@ -5349,7 +5313,7 @@ if (TEXTSTART) {
     zeige(Object.assign({
       kicker: ZAHLWORT[n] + ' Selbstverständlichkeiten, umgedreht',
       frage: 'Klick eine Tafel an.',
-      unter: 'Sie hängen rundum an der Wand. Der Raum sucht dann im Netz, ob es das irgendwo schon gibt. Oder rede mit ihm weiter.',
+      unter: 'Sie hängen rundum an der Wand. Der Raum sucht dann im Netz, ob es das irgendwo schon gibt. Oder rede mit ihm weiter: über dein Thema, die Werkstatt oder etwas ganz anderes.',
       eingabe: rs.zuege < MAX_ZUEGE ? { platz: 'Was hieße das für dich? Frag den Raum …', knopf: 'Senden', fn: frageSchicken, fokus: false } : null,
       links: [{ text: 'Neues Thema', fn: () => { raumLeeren(); zeigeFrage(); } }].concat(gs.stueck ? [{ text: 'Als Bild sichern', fn: bildSichern }] : [])
     }, extra || {}));
@@ -5471,7 +5435,7 @@ if (TEXTSTART) {
   }, 760, 1230);
   let tuerStueckTex = null;
   const tuerZeigtStueck = () => {
-    if (!gs.stueck) return;
+    if (!gs.stueck || BAUM) return;   // solange der Baum steht, hängt das Stück dort, und das Schild behält die Spielregeln
     if (tuerStueckTex) tuerStueckTex.dispose();
     tuerStueckTex = tuerStueckTextur(gs.stueck);
     rahmenPanel.imgMat.map = tuerStueckTex; rahmenPanel.imgMat.needsUpdate = true;
@@ -5527,6 +5491,10 @@ if (TEXTSTART) {
     leiste.style.display = 'block';
     kernWolke();
     pulsRahmen(1.2);
+    // Der Raum wacht auf: Das Licht in der Mitte zieht hoch, Splitter wirbeln auf, ein Ton schwillt an
+    kernPuls = 1; ringBlitz = 1;
+    strom(70, o => o.copy(W_(KERN.x, KERN.y, KERN.z)), o => o.copy(W_((Math.random() - 0.5) * 9, 0.6 + Math.random() * 3.2, (Math.random() - 0.5) * 9)), 0, 1.5);
+    klang.wecken();
     reinOhneFokus = !window.__handy && Object.keys(keys).some(k => keys[k]);
     setTimeout(() => {
       if (!raumDrinnen) return;
@@ -5575,8 +5543,10 @@ if (TEXTSTART) {
     raumVerlassenGehend();
     // Ist ein Stück entstanden, dreht man sich draußen zur Tafel neben dem Durchgang: Dort hängt es jetzt
     const zurTafel = () => {
-      const p = new THREE.Vector3(RX + 1.7, EYE, HALL.zEnd + 2.9);
-      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, new THREE.Vector3(RX, RY + 0.1, HALL.zEnd + 0.19)), t: 0, dauer: 1.2 };
+      // Mit Baum: zum Baum, an dem jetzt die Umkehrung hängt; sonst zum Schild links vom Durchgang
+      const p = BAUM ? new THREE.Vector3(BAUM.x + 2.4, EYE, BAUM.z - 1.9) : new THREE.Vector3(RX + 0.9, EYE, HALL.zEnd + 2.3);
+      const ziel = BAUM ? new THREE.Vector3(BAUM.x + 0.6, 1.55, BAUM.z + 0.2) : new THREE.Vector3(RX, SY, HALL.zEnd + 0.19);
+      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, ziel), t: 0, dauer: 1.4 };
     };
     holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: draussen, zielQ: blickAuf(draussen, new THREE.Vector3(draussen.x, EYE - 0.05, HALL.zEnd + 9)), t: 0, dauer: gs.stueck ? 1.1 : 1.5, danach: gs.stueck ? zurTafel : null };
   }
@@ -6139,12 +6109,17 @@ let schlechteFenster = 0;
 
 // ------------------------------------------------------------------ Klang
 // Leise und abschaltbar, gemerkt im Browser. Standard ist aus, weil viele die Seite im Büro öffnen.
-// Schritte auf dem Parkett (Kenney Impact Sounds, CC0), ein leiser Raumklang mit Hall,
-// im zwölften Raum Papier, ein leises Rauschen im Wirbel und ein Anschwellen beim Umdrehen.
+// Schritte auf dem Parkett (Kenney Impact Sounds, CC0) mit Hall, im zwölften Raum Papier und ein Anschwellen.
+// Der zwölfte Raum klingt selbst: ein leiser Grundklang, der atmet, ein weicher Ton für jeden Satz an der Wand,
+// und beim Umdrehen dieselben Töne gespiegelt. Dort startet der Klang von selbst, außer jemand hat ihn bewusst
+// ausgeschaltet. Beim Hinausgehen ist er wieder aus. Mit ?klang=0 bleibt der Raum stumm.
 const klang = (() => {
   let an = false;
   try { an = localStorage.getItem('werkstatt-ton') === 'an'; } catch (e) { /* dann aus */ }
-  let ctx = null, master = null, hall = null, raumtonGain = null, wirbelGain = null;
+  let ctx = null, master = null, hall = null;
+  const RAUM_KLANG = new URLSearchParams(location.search).get('klang') !== '0';
+  const raum = { drin: false, auto: false, drone: null, grade: [], letzter: 3, stueck: null, toene: 0 };
+  const bewusstAus = () => { try { return localStorage.getItem('werkstatt-ton') === 'aus'; } catch (e) { return false; } };
   const schritte = [], beschriftungen = [];
   const lauf = { strecke: 0.5, letzte: null, seite: 1, phase: '', karten: 0, gezaehlt: 0, papier: 0 };
   const rauschen = (sek, braun) => {
@@ -6176,22 +6151,15 @@ const klang = (() => {
     hall = ctx.createConvolver(); hall.buffer = hallImpuls(2.2);
     const hallGain = ctx.createGain(); hallGain.gain.value = 0.32;
     hall.connect(hallGain); hallGain.connect(master);
-    // Raumklang: tiefes, kaum hörbares Rauschen wie Lüftung in einem großen Raum
-    const rt = ctx.createBufferSource(); rt.buffer = rauschen(7, true); rt.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280;
-    raumtonGain = ctx.createGain(); raumtonGain.gain.value = 0.03;
-    rt.connect(lp); lp.connect(raumtonGain); raumtonGain.connect(master); rt.start();
-    // Wirbel im zwölften Raum: Papierrauschen, anfangs stumm
-    const wb = ctx.createBufferSource(); wb.buffer = rauschen(5, false); wb.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 0.6;
-    wirbelGain = ctx.createGain(); wirbelGain.gain.value = 0;
-    wb.connect(bp); bp.connect(wirbelGain); wirbelGain.connect(master); wirbelGain.connect(hall); wb.start();
+    // Kein Dauerrauschen mehr (Lüftung im Gang, Zischen im Wirbel): Das lenkte ab. Es bleiben Schritte und Ereignisse.
     for (let i = 0; i < 5; i++) {
       fetch('klang/schritt' + i + '.mp3?v=1').then(r => r.arrayBuffer())
         .then(b => new Promise((ok, nein) => ctx.decodeAudioData(b, ok, nein)))
         .then(buf => { schritte.push(buf); }).catch(() => { /* ohne diesen Schritt */ });
     }
     master.gain.setTargetAtTime(an ? 1 : 0, ctx.currentTime, 0.5);
+    // Ein stiller Puffer in der ersten Geste schaltet den Ton auf dem iPhone frei, auch wenn er erst später erklingt
+    try { const q = ctx.createBufferSource(); q.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); q.connect(ctx.destination); q.start(); } catch (e) { /* egal */ }
   }
   const ausgang = (knoten, hallAnteil) => { knoten.connect(master); if (hallAnteil) { const g = ctx.createGain(); g.gain.value = hallAnteil; knoten.connect(g); g.connect(hall); } };
   function schritt(laut) {
@@ -6229,23 +6197,95 @@ const klang = (() => {
       o.connect(og); ausgang(og, 1); o.start(t0); o.stop(t0 + 4.6);
     }
   }
+  // ---- Der Raum klingt selbst
+  // Eine offene Leiter ohne Grundton-Schluss (D, E, G, A, C), tief und weich, damit nichts nach Spielzeug klingt
+  // Von G3 bis D5: tief genug für Wärme, hoch genug, dass auch Laptop-Lautsprecher die Töne tragen
+  const LEITER = [196, 220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33];
+  function ton(f, laut, t0, lang = 4) {
+    raum.toene++;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(laut, t0 + 0.03); g.gain.exponentialRampToValueAtTime(0.0004, t0 + lang);
+    for (const [m, v, d] of [[1, 1, 1], [2, 0.26, 0.45], [3.005, 0.05, 0.25]]) {
+      const o = ctx.createOscillator(); o.frequency.value = f * m * (1 + (Math.random() - 0.5) * 0.002);
+      const og = ctx.createGain(); og.gain.setValueAtTime(v, t0); og.gain.exponentialRampToValueAtTime(v * 0.02, t0 + lang * d);
+      o.connect(og); og.connect(lp); o.start(t0); o.stop(t0 + lang + 0.1);
+    }
+    lp.connect(g); ausgang(g, 1.1);
+  }
+  // Jeder Satz an der Wand: ein Ton, der langsam nach oben wandert
+  function satzTon(verzug = 0) {
+    let d = raum.letzter + [1, 1, 2, -1, 1, -2][Math.floor(Math.random() * 6)];
+    if (d > 8) d -= 4; if (d < 0) d += 3;
+    raum.letzter = d; raum.grade.push(d);
+    ton(LEITER[d], 0.05, ctx.currentTime + verzug + Math.random() * 0.05);
+  }
+  // Beim Umdrehen: die letzten sieben Töne gespiegelt. Was aufstieg, fällt jetzt.
+  function umkehrToene() {
+    const g = raum.grade.slice(-7); while (g.length < 7) g.unshift(4);
+    g.forEach((d, i) => ton(LEITER[8 - d], 0.055, ctx.currentTime + 0.9 + i * 0.48, 5));
+  }
+  // Der Grundklang: drei leise Sinustöne, je doppelt und minimal verstimmt, damit er langsam atmet
+  function droneAn() {
+    if (raum.drone || !ctx) return;
+    const t0 = ctx.currentTime;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 4);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 0.3;
+    const atem = ctx.createGain(); atem.gain.value = 0.016;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.08;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.006; lfo.connect(lfoG); lfoG.connect(atem.gain);
+    const oscs = [lfo];
+    for (const [f, v] of [[146.83, 1], [147.05, 0.8], [220, 0.6], [220.3, 0.45], [329.63, 0.3]]) {
+      const o = ctx.createOscillator(); o.frequency.value = f;
+      const og = ctx.createGain(); og.gain.value = v; o.connect(og); og.connect(lp); oscs.push(o);
+    }
+    lp.connect(atem); atem.connect(g); ausgang(g, 0.8);
+    oscs.forEach(o => o.start(t0));
+    raum.drone = { g, oscs };
+  }
+  function droneAus() {
+    const d = raum.drone; if (!d || !ctx) return; raum.drone = null;
+    const t0 = ctx.currentTime;
+    d.g.gain.cancelScheduledValues(t0); d.g.gain.setValueAtTime(d.g.gain.value, t0); d.g.gain.linearRampToValueAtTime(0, t0 + 2.5);
+    d.oscs.forEach(o => o.stop(t0 + 2.6));
+  }
+  function raumRein() {
+    if (raum.drin) return;
+    raum.drin = true; raum.grade = []; raum.letzter = 3;
+    raum.stueck = window.__raum ? window.__raum.stueck() : null;
+    if (!RAUM_KLANG) return;
+    if (!an && !bewusstAus()) {
+      raum.auto = true; an = true; starten();
+      if (ctx) master.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
+      auffrischen();
+    }
+    if (an) droneAn();
+  }
+  function raumRaus() {
+    if (!raum.drin) return;
+    raum.drin = false;
+    droneAus();
+    if (raum.auto) { raum.auto = false; an = false; if (ctx) master.gain.setTargetAtTime(0, ctx.currentTime, 0.8); auffrischen(); }
+  }
+
   const knopf = document.createElement('button');
   knopf.type = 'button';
   knopf.style.cssText = 'position:fixed;top:12px;right:14px;z-index:24;display:none;font:400 11px "IBM Plex Mono",monospace;letter-spacing:.1em;color:#b3a993;background:rgba(22,18,12,.55);border:1px solid rgba(241,238,231,.18);border-radius:3px;padding:6px 10px;cursor:pointer;';
   const text = () => (an ? 'TON AN' : 'TON AUS') + (window.__handy ? '' : ' · M');
   const auffrischen = () => { knopf.textContent = text(); beschriftungen.forEach(f => f(an)); };
   function setzen(wert) {
-    an = wert;
+    an = wert; raum.auto = false;
     try { localStorage.setItem('werkstatt-ton', an ? 'an' : 'aus'); } catch (e) { /* nur Bequemlichkeit */ }
     if (an) starten();
     if (ctx) master.gain.setTargetAtTime(an ? 1 : 0, ctx.currentTime, 0.3);
+    if (an && raum.drin && RAUM_KLANG) droneAn();
     auffrischen();
   }
   knopf.addEventListener('click', e => { e.stopPropagation(); setzen(!an); });
   document.body.appendChild(knopf);
   auffrischen();
   // Ist der Ton gemerkt, startet er mit der ersten Berührung (Browser verlangen eine Geste)
-  const geste = () => { if (an) starten(); };
+  // Jede erste Berührung bereitet den Ton vor (stumm), damit der Raum später von selbst klingen darf
+  const geste = () => starten();
   addEventListener('pointerdown', geste, true);
   addEventListener('keydown', geste, true);
   addEventListener('keydown', e => {
@@ -6261,7 +6301,11 @@ const klang = (() => {
   function tick(dt) {
     const losEl = document.getElementById('los');
     const losSichtbar = losEl && losEl.style.display === 'flex';
-    knopf.style.display = started && !losSichtbar && !(window.__handy && window.__raumDrinnen) ? 'block' : 'none';
+    knopf.style.display = started && !losSichtbar ? 'block' : 'none';
+    // Am Handy steht im Raum oben die Leiste: Der Knopf rutscht darunter
+    knopf.style.top = window.__handy && window.__raumDrinnen ? '64px' : '12px';
+    const drin = !!window.__raumDrinnen;
+    if (drin !== raum.drin) { if (drin) raumRein(); else raumRaus(); }
     if (!ctx || !an || !(dt > 0)) return;
     // Schritte: alle 0,78 Meter Weg, nur beim Gehen, nicht bei Kameraflügen oder Sprüngen
     const p = camera.position;
@@ -6274,21 +6318,25 @@ const klang = (() => {
     lauf.letzte.copy(p);
     // Der zwölfte Raum
     const r = window.__raum;
-    let wirbel = 0;
     if (r && window.__raumDrinnen) {
       const ph = r.phase(), n = r.karten();
-      if (n > lauf.karten && (ph === 'sammeln' || ph === 'bereit')) papier(0.05);
+      if (n > lauf.karten && (ph === 'sammeln' || ph === 'bereit')) {
+        papier(0.05);
+        if (RAUM_KLANG) for (let i = 0; i < Math.min(3, n - lauf.karten); i++) satzTon(i * 0.35);
+      }
       lauf.karten = n;
       if (ph !== lauf.phase) {
         if (ph === 'ordnen') anschwellen();
-        if (ph === 'umgedreht') for (let i = 0; i < 7; i++) papier(0.09, 0.15 + i * 0.14);
+        if (ph === 'umgedreht') { for (let i = 0; i < 7; i++) papier(0.09, 0.15 + i * 0.14); if (RAUM_KLANG) umkehrToene(); }
       }
       lauf.phase = ph;
-      wirbel = ph === 'sammeln' || ph === 'bereit' ? 0.03 : ph === 'ordnen' ? 0.05 : 0;
+      // Ein Keim ist gefunden: zwei Töne, eine offene Quinte
+      const st = r.stueck();
+      if (st && st !== raum.stueck) { raum.stueck = st; if (RAUM_KLANG) { const t = ctx.currentTime; ton(293.66, 0.045, t + 0.2, 5); ton(440, 0.035, t + 0.55, 5); } }
     } else { lauf.phase = ''; lauf.karten = 0; }
-    wirbelGain.gain.setTargetAtTime(wirbel, ctx.currentTime, 0.8);
   }
-  return { tick, setzen, an: () => an, beschriftung: f => { beschriftungen.push(f); f(an); }, laeuft: () => !!ctx && ctx.state, stand: () => ({ schritte: lauf.gezaehlt, papier: lauf.papier, geladen: schritte.length, zustand: ctx ? ctx.state : 'kein', phase: lauf.phase, drin: !!window.__raumDrinnen }) };
+  const wecken = () => { raumRein(); if (ctx && an) anschwellen(); };
+  return { tick, setzen, wecken, an: () => an, beschriftung: f => { beschriftungen.push(f); f(an); }, laeuft: () => !!ctx && ctx.state, stand: () => ({ an, auto: raum.auto, drone: !!raum.drone, toene: raum.toene, schritte: lauf.gezaehlt, papier: lauf.papier, geladen: schritte.length, zustand: ctx ? ctx.state : 'kein', phase: lauf.phase, drin: !!window.__raumDrinnen }) };
 })();
 window.__klang = klang;
 
