@@ -2292,6 +2292,7 @@ function bodenTippen(ray) {
   if (ziel.z < HALL.zEnd + 0.9 && Math.abs(ziel.x) < TOR_B + 0.3 && camera.position.z < HALL.zEnd + 16 && window.__raum) { window.__raum.betreten(); return; }
   if (weg.length() > 6) weg.setLength(6);
   ziel.copy(camera.position).add(weg);
+  if (BAUM) { const dx = ziel.x - BAUM.x, dz = ziel.z - BAUM.z, d = Math.hypot(dx, dz), rr = BAUM.r + 0.5; if (d < rr) { ziel.x = BAUM.x + dx / Math.max(d, 0.01) * rr; ziel.z = BAUM.z + dz / Math.max(d, 0.01) * rr; } }
   const hw = halfWAt(ziel.z) - 1.3;
   ziel.x = THREE.MathUtils.clamp(ziel.x, -hw, hw);
   ziel.z = THREE.MathUtils.clamp(ziel.z, HALL.zEnd + 0.8, HALL.zStart - 0.8);
@@ -3564,6 +3565,171 @@ ebeneBauen(-(HALL.halfWWide - 0.21), HALL.zEnd + 5.6, Math.PI / 2);
 // Das ungebaute Ende: Tür in der Stirnwand, lose Splitter dahinter
 endeBauen();
 
+// ------------------------------------------- Christmas Tree from the Future (bis 6. Januar)
+// Ein Baum aus denselben Lichtsplittern wie im Einstieg, vor dem Durchgang zum zwölften Raum.
+// Wer dort ein Stück macht, findet seine Umkehrung danach als Anhänger am Baum, und der Raum sagt es ihm.
+// Ab dem 7. Januar 2027 ist der Baum von selbst weg. ?baum=1 zeigt ihn immer, ?baum=0 nie.
+const BAUM = (() => {
+  const w = new URLSearchParams(location.search).get('baum');
+  const aktiv = w === '1' || (w !== '0' && new Date() < new Date(2027, 0, 7));
+  return aktiv ? { x: -3.85, z: -56.6, h: 3.3, r: 1.3 } : null;
+})();
+let baumNeuesStueck = () => {};
+if (BAUM) {
+  const gruppe = new THREE.Group();
+  gruppe.position.set(BAUM.x, 0, BAUM.z);
+  gruppe.visible = false;
+  scene.add(gruppe);
+  let saat = 1225;
+  const zuf = () => { saat = (saat * 16807) % 2147483647; return saat / 2147483647; };
+  const warm = new THREE.Color(0xf2d9a8), messing = new THREE.Color(0xd9b978), kuehl = new THREE.Color(0xe8f1ee), glut = new THREE.Color(0xffb870);
+  const teile = [];
+  // Der Stamm aus Splittern, dann der Baum als Spirale mit Ästen in Stufen
+  for (let i = 0; i < 40; i++) teile.push({ p: new THREE.Vector3((zuf() - 0.5) * 0.16, 0.05 + zuf() * 0.45, (zuf() - 0.5) * 0.16), b: 0.05 + zuf() * 0.06, h: 0.03 + zuf() * 0.04, a: zuf() * 6.28, c: messing.clone().multiplyScalar(0.35 + zuf() * 0.3) });
+  const N = 1500, y0 = 0.42, y1 = BAUM.h - 0.5;
+  for (let i = 0; i < N; i++) {
+    const u = Math.pow(zuf(), 0.78);                 // unten dichter
+    const y = y0 + (y1 - y0) * (1 - u);
+    const k = (y - y0) / (y1 - y0);                  // 0 unten, 1 oben
+    const stufe = ((k * 5.2) % 1);
+    const rand = BAUM.r * (1 - k) * (0.62 + 0.38 * stufe) * (zuf() < 0.82 ? 1 : 0.35 + zuf() * 0.5);
+    const a = i * 2.39996 + zuf() * 0.4;
+    const c = zuf() < 0.07 ? kuehl.clone() : zuf() < 0.12 ? glut.clone() : warm.clone();
+    teile.push({ p: new THREE.Vector3(Math.sin(a) * rand, y, Math.cos(a) * rand), b: 0.045 + zuf() * 0.08, h: zuf() < 0.5 ? 0.015 + zuf() * 0.025 : 0.03 + zuf() * 0.05, a, c: c.multiplyScalar(0.4 + zuf() * 0.6) });
+  }
+  // Der Stern: fünf Strahlen aus Splittern
+  const sternY = BAUM.h - 0.22;
+  for (let s5 = 0; s5 < 5; s5++) {
+    const w = s5 / 5 * Math.PI * 2;
+    for (let j = 0; j < 12; j++) {
+      const d = 0.03 + j * 0.026;
+      teile.push({ p: new THREE.Vector3(Math.sin(w) * d, sternY + Math.cos(w) * d, 0), b: 0.05 + (1 - j / 12) * 0.05, h: 0.025, a: 0, stern: true, w, c: glut.clone().lerp(warm, 0.5).multiplyScalar(1.4) });
+    }
+  }
+  const mat = splitterMaterial();
+  mat.opacity = 0;
+  const zeit = { value: 0 };
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uZeit = zeit;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aFunkel;\nuniform float uZeit;\nvarying float vFunkel;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFunkel = 0.6 + 0.4 * sin(uZeit * (1.1 + fract(aFunkel * 7.13) * 1.8) + aFunkel * 6.2831);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vFunkel;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vFunkel;');
+  };
+  mat.customProgramCacheKey = () => 'baum';
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, teile.length);
+  const funkel = new Float32Array(teile.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sk = new THREE.Vector3();
+  teile.forEach((t, i) => {
+    if (t.stern) e.set(0, 0, -t.w + Math.PI / 2);
+    else e.set((zuf() - 0.5) * 0.9, t.a, (zuf() - 0.5) * 3.1);
+    q.setFromEuler(e);
+    m4.compose(t.p, q, sk.set(t.b, t.h, 1));
+    mesh.setMatrixAt(i, m4);
+    mesh.setColorAt(i, t.c);
+    funkel[i] = zuf();
+  });
+  mesh.geometry.setAttribute('aFunkel', new THREE.InstancedBufferAttribute(funkel, 1));
+  mesh.instanceColor.needsUpdate = true;
+  mesh.frustumCulled = false;
+  gruppe.add(mesh);
+  // Der Stern dreht sich langsam, damit man ihn von überall sieht
+  const sternGruppe = new THREE.Group();
+  // Warmer Schein am Boden und um den Stern
+  const scheinMat = new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const schein = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), scheinMat);
+  schein.rotation.x = -Math.PI / 2; schein.position.y = 0.012;
+  gruppe.add(schein);
+  const sternSchein = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffd9a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+  sternSchein.position.set(0, sternY, 0); sternSchein.scale.setScalar(1.1);
+  gruppe.add(sternSchein);
+
+  // Das Schild daneben
+  const schildTex = canvasTexture((ctx, w, h) => {
+    ctx.fillStyle = '#EFE8DA'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#B49A62'; ctx.fillRect(0, 0, w, 8);
+    ctx.textBaseline = 'top';
+    ctx.font = '500 30px "IBM Plex Mono", monospace'; ctx.fillStyle = '#7a6a4a';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    ctx.fillText('BIS 6. JANUAR', 48, 44);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+    ctx.font = '600 56px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#2a241c';
+    ctx.fillText('Christmas Tree', 48, 100);
+    ctx.fillText('from the Future', 48, 166);
+    ctx.font = '400 32px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#4a4034';
+    let y = 262;
+    for (const z of wrapLines(ctx, 'Was du im Raum umdrehst, hängt danach hier.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
+  }, 760, 400);
+  const schildMat = new THREE.MeshBasicMaterial({ map: schildTex, transparent: true, opacity: 0, toneMapped: false });
+  const schild = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.4), schildMat);
+  const staenderMat = new THREE.MeshBasicMaterial({ color: 0x2a241c, transparent: true, opacity: 0 });
+  const staender = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.0, 0.03), staenderMat);
+  const schildGruppe = new THREE.Group();
+  schild.position.y = 1.18; schild.rotation.x = -0.35;
+  staender.position.y = 0.5;
+  schildGruppe.add(schild, staender);
+  schildGruppe.position.set(1.75, 0, 1.25);
+  schildGruppe.rotation.y = 0.55;
+  gruppe.add(schildGruppe);
+
+  // Anhänger: die Umkehrungen aus dem zwölften Raum
+  const anhaenger = [];
+  // Die Anhänger hängen auf der Seite zur Mitte des Gangs, gut vor den Zweigen
+  const ANH_ORTE = [[70, 1.55], [115, 1.15], [40, 1.95], [95, 2.2], [140, 1.6], [55, 1.05]].map(([g, y]) => {
+    const a = THREE.MathUtils.degToRad(g), r = BAUM.r * (1 - (y - 0.42) / 2.38) * 0.9 + 0.5;
+    return [Math.sin(a) * r, y, Math.cos(a) * r];
+  });
+  baumNeuesStueck = st => {
+    if (!st) return;
+    const tex = canvasTexture((ctx, w, h) => {
+      // Wie die Tafeln im Raum: helles Papier, dunkle Schrift
+      ctx.fillStyle = '#F1E7D2'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#B49A62'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.textBaseline = 'top';
+      ctx.font = '500 22px "IBM Plex Mono", monospace'; ctx.fillStyle = '#8a7548';
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '3px';
+      ctx.fillText(String(st.thema || 'DEIN STÜCK').toUpperCase().slice(0, 34), 34, 32);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.font = '600 42px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#2a241c';
+      let y = 80;
+      for (const z of wrapLines(ctx, st.umkehrung || '', w - 68).slice(0, 4)) { ctx.fillText(z, 34, y); y += 52; }
+    }, 600, 300);
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false, side: THREE.DoubleSide });
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.36), m);
+    tag.renderOrder = 3;   // immer über den leuchtenden Splittern
+    if (anhaenger.length >= ANH_ORTE.length) { const alt = anhaenger.shift(); gruppe.remove(alt.tag); alt.tag.material.map.dispose(); alt.tag.material.dispose(); }
+    const ort = ANH_ORTE[(anhaenger.length + (baumNeuesStueck.zahl = (baumNeuesStueck.zahl || 0) + 1) - 1) % ANH_ORTE.length];
+    tag.position.set(ort[0], ort[1], ort[2]);
+    gruppe.add(tag);
+    anhaenger.push({ tag, t: 0 });
+    baum.blitz = 1;
+  };
+  const baum = { k: 0, blitz: 0 };
+  const _c = new THREE.Vector3();
+  sonderTicks.push(dt => {
+    const ziel = unlocked && !aussenAktiv ? 1 : 0;
+    baum.k += (ziel - baum.k) * Math.min(1, dt * 0.9);
+    gruppe.visible = baum.k > 0.01;
+    if (!gruppe.visible) return;
+    zeit.value += dt;
+    baum.blitz = Math.max(0, baum.blitz - dt * 0.6);
+    mat.opacity = baum.k * (0.95 + 0.6 * baum.blitz);
+    scheinMat.opacity = baum.k * (0.22 + 0.25 * baum.blitz);
+    sternSchein.material.opacity = baum.k * (0.55 + 0.1 * Math.sin(zeit.value * 1.7) + 0.4 * baum.blitz);
+    schildMat.opacity = staenderMat.opacity = baum.k;
+    for (const a of anhaenger) {
+      a.t = Math.min(1, a.t + dt * 1.6);
+      a.tag.material.opacity = baum.k * a.t;
+      a.tag.scale.setScalar(0.4 + 0.6 * a.t);
+      // Der Anhänger dreht sich zum Betrachter, damit man ihn lesen kann
+      _c.copy(camera.position); gruppe.worldToLocal(_c);
+      a.tag.rotation.y = Math.atan2(_c.x - a.tag.position.x, _c.z - a.tag.position.z);
+    }
+  });
+}
+
 // ------------------------------------------------ Spiegelung im Boden
 // Der Raum wird ein zweites Mal gezeichnet, gespiegelt am Boden und in kleiner Auflösung.
 // Der Boden mischt dieses Bild nach Blickwinkel (Fresnel) und Rauheit unscharf ein.
@@ -3747,6 +3913,7 @@ function halfWAt(z) {
 function inBounds(x, z) {
   const M = 0.45;
   if (z > HALL.zStart - M - 0.15) return false;
+  if (typeof BAUM !== 'undefined' && BAUM && Math.hypot(x - BAUM.x, z - BAUM.z) < BAUM.r + 0.2) return false;
   // Durch den Durchgang in der Stirnwand geht es in den zwölften Raum
   if (z < HALL.zEnd + M + 0.15) return Math.abs(x) <= TOR_B - M && z > HALL.zEnd - 1.2;
   return Math.abs(x) <= halfWAt(z) - M;
@@ -5230,12 +5397,14 @@ if (TEXTSTART) {
       keimZeigen(k, k.keim);
       gs.stueck = { heute: k.text, umkehrung: k.umkehr, keim: k.keim, thema: rs.thema }; gs.phase = 'fertig';
       tuerZeigtStueck();
+      baumNeuesStueck(gs.stueck);
+      const amBaum = BAUM ? ' Deine Umkehrung hängt jetzt auch am Baum vor dem Raum.' : '';
       if (k.keim) zeigeUmgedreht({
         kicker: ('Schon da · ' + [k.keim.quelle, k.keim.datum].filter(Boolean).join(' · ')),
-        frage: k.keim.titel, unter: k.keim.satz,
+        frage: k.keim.titel, unter: k.keim.satz + amBaum,
         links: [{ text: 'Quelle öffnen', fn: () => window.open(k.keim.url, '_blank', 'noopener') }, { text: 'Neues Thema', fn: () => { raumLeeren(); zeigeFrage(); } }, { text: 'Als Bild sichern', fn: bildSichern }]
       });
-      else zeigeUmgedreht({ frage: rs.live ? 'Dazu findet der Raum heute nichts.' : 'Hier steht live der Keim.', unter: rs.live ? 'Vielleicht bist du früh dran. Klick eine andere Tafel an oder rede mit dem Raum weiter.' : 'Ein echter Fund aus dem Netz, mit Quelle und Datum. Oder der Satz, dass es noch nichts gibt.' });
+      else zeigeUmgedreht({ frage: rs.live ? 'Dazu findet der Raum heute nichts.' : 'Hier steht live der Keim.', unter: (rs.live ? 'Vielleicht bist du früh dran. Klick eine andere Tafel an oder rede mit dem Raum weiter.' : 'Ein echter Fund aus dem Netz, mit Quelle und Datum. Oder der Satz, dass es noch nichts gibt.') + amBaum });
     };
     if (!rs.live) { setTimeout(() => fertig(null), 2600); return; }
     raumAnfrage('keim', { thema: rs.thema, heute: k.text, umkehrung: k.umkehr }, 60000).then(a => { if (a && a.modell) rs.modell = a.modell; fertig(a && a.keim); });
