@@ -1188,6 +1188,9 @@ const matMessing = new THREE.MeshBasicMaterial({ color: 0xb49a62, toneMapped: fa
 
 const LEISTE_Y = 0.26;
 const TOR_B = 1.7, TOR_H = 3.05;
+// Der zwölfte Raum liegt hinter einem Durchgang in der Stirnwand. Man geht hinein, und es geht los.
+// Der runde Raum (Radius 8 m) sitzt so, dass seine Wand genau an den Kanten des Durchgangs anschließt.
+const RAUM_Z = HALL.zEnd - 0.15 - Math.sqrt(8 * 8 - TOR_B * TOR_B);
 // Alles, was beim Eintreten aus dem Boden wächst, sortiert nach Entfernung.
 const aufbauTeile = [];
 function wallQuad(x1, z1, x2, z2) {
@@ -1221,7 +1224,29 @@ wallQuad(-W, HALL.zFlareA, -WW, HALL.zFlareB);
 wallQuad(W, HALL.zFlareA, WW, HALL.zFlareB);
 wallQuad(-WW, HALL.zFlareB, -WW, HALL.zEnd);
 wallQuad(WW, HALL.zFlareB, WW, HALL.zEnd);
-wallQuad(-WW - 0.15, HALL.zEnd, WW + 0.15, HALL.zEnd);
+// Stirnwand mit Durchgang zum zwölften Raum, gebaut wie die Schwellen zwischen den Räumen
+{
+  const stirn = new THREE.Group();
+  stirn.position.set(0, 0, HALL.zEnd);
+  building.add(stirn);
+  aufbauTeile.push(stirn);
+  const teil = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); stirn.add(m); return m; };
+  const aussenB = WW + 0.15, b = aussenB - TOR_B;
+  [-1, 1].forEach(sd => {
+    const x = sd * (TOR_B + b / 2);
+    teil(b, HALL.height + 0.4, 0.3, matWand, x, (HALL.height + 0.4) / 2 - 0.2, 0);
+    teil(b, 0.16, 0.34, matSockel, x, 0.08, 0);
+    teil(b, 0.014, 0.312, matMessing, x, 3.62, 0);
+    teil(0.02, TOR_H, 0.31, matLaibung, sd * (TOR_B + 0.011), TOR_H / 2, 0);
+  });
+  const sturz = matWand.clone();
+  sturz.map = null;
+  sturz.userData.lichtKlon = true;
+  teil(TOR_B * 2, HALL.height + 0.2 - TOR_H, 0.3, sturz, 0, TOR_H + (HALL.height + 0.2 - TOR_H) / 2, 0);
+  // Messingrahmen auf der Seite des Gangs
+  teil(TOR_B * 2 + 0.06, 0.03, 0.01, matMessing, 0, TOR_H + 0.015, 0.155);
+  [-1, 1].forEach(sd => teil(0.03, TOR_H, 0.01, matMessing, sd * (TOR_B + 0.015), TOR_H / 2, 0.155));
+}
 wallQuad(-W - 0.15, HALL.zStart, W + 0.15, HALL.zStart);
 
 const floorLen = HALL.zStart - HALL.zEnd + 0.8;
@@ -1350,11 +1375,11 @@ if (!GEBACKEN) {
 const stripMeshes = [];
 LAMPEN_Z.forEach(z => {
   [-1.6, 1.6].forEach(x => {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false });
+    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     mat.userData.glow = PAL.glowWarm;
     const glut = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), mat);
     glut.rotation.x = Math.PI / 2;
-    glut.position.set(x, HALL.height - 0.01, z);
+    glut.position.set(x, HALL.height - 0.03, z);
     glut.visible = false;
     building.add(glut);
     stripMeshes.push(glut);
@@ -1362,10 +1387,12 @@ LAMPEN_Z.forEach(z => {
 });
 // Zu den Leuchtpunkten ein dunkler Ring, damit sie an der hellen Decke als Leuchten lesbar sind
 if (GEBACKEN) {
-  const ringe = new THREE.InstancedMesh(new THREE.RingGeometry(0.068, 0.13, 28), new THREE.MeshBasicMaterial({ color: 0x15120f, fog: true }), LAMPEN_Z.length * 2);
+  // Etwas Abstand zur Decke und Vorrang in der Tiefe, sonst flackern die Ringe auf Handys mit der Decke
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x15120f, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const ringe = new THREE.InstancedMesh(new THREE.RingGeometry(0.068, 0.13, 28), ringMat, LAMPEN_Z.length * 2);
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), eins = new THREE.Vector3(1, 1, 1);
   let i = 0;
-  LAMPEN_Z.forEach(z => [-1.6, 1.6].forEach(x => { ringe.setMatrixAt(i++, m4.compose(new THREE.Vector3(x, HALL.height - 0.012, z), q4, eins)); }));
+  LAMPEN_Z.forEach(z => [-1.6, 1.6].forEach(x => { ringe.setMatrixAt(i++, m4.compose(new THREE.Vector3(x, HALL.height - 0.025, z), q4, eins)); }));
   building.add(ringe);
 }
 
@@ -1383,10 +1410,7 @@ const lineMat = new THREE.MeshBasicMaterial({
     l.position.set(s * (HALL.halfW - 0.16), LEISTE_Y, (zLineStart + HALL.zFlareA) / 2);
     building.add(l);
   });
-  const lenFloor = HALL.zFlareA - (HALL.zEnd + 0.25);
-  const fl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, lenFloor), lineMat);
-  fl.position.set(0, 0.008, (HALL.zFlareA + HALL.zEnd + 0.25) / 2);
-  building.add(fl);
+  // Die Linie auf dem Boden vor der Stirnwand ist weg: Auf dem Parkett wirkte sie wie ein Überbleibsel.
 }
 
 // ------------------------------------------------------------ Durchgänge
@@ -1446,6 +1470,15 @@ schwellen.forEach(s => {
   building.add(boden);
   schwellenItems.push(face, bodenMat);
 });
+// Leuchtschrift über dem Durchgang zum zwölften Raum
+{
+  const face = new THREE.MeshBasicMaterial({ map: torTextur({ nr: '', titel: 'Der Raum', zeitraum: 'DAS ZWÖLFTE STÜCK · LIVE' }), transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+  face.userData.final = 1;
+  const titel = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 0.8), face);
+  titel.position.set(0, TOR_H + 0.62, HALL.zEnd + 0.162);
+  building.add(titel);
+  schwellenItems.push(face);
+}
 if (schwellen.length) {
   const s0 = schwellen[0];
   const tex = canvasTexture((ctx, w, h) => {
@@ -2255,6 +2288,8 @@ function bodenTippen(ray) {
   const t = (0 - ray.origin.y) / ray.direction.y;
   const ziel = ray.origin.clone().addScaledVector(ray.direction, t);
   const weg = ziel.clone().sub(camera.position); weg.y = 0;
+  // Getippt in den Durchgang oder in den Raum dahinter: hineingehen
+  if (ziel.z < HALL.zEnd + 0.9 && Math.abs(ziel.x) < TOR_B + 0.3 && camera.position.z < HALL.zEnd + 16 && window.__raum) { window.__raum.betreten(); return; }
   if (weg.length() > 6) weg.setLength(6);
   ziel.copy(camera.position).add(weg);
   const hw = halfWAt(ziel.z) - 1.3;
@@ -2894,7 +2929,7 @@ function fragmenteBauen() {
     }
   };
   schwellen.forEach(sw => quer(sw.z + 0.22, HALL.halfW, true));
-  quer(zB + 0.2, HALL.halfWWide, false);
+  quer(zB + 0.2, HALL.halfWWide, true);
   const rohbau = { a: 0, b: teile.length, key: '' };
 
   // Decke: eigene Splitter, sie kommen erst im zweiten Schritt von oben
@@ -3092,6 +3127,8 @@ function endeBauen() {
         const breit = WW + 2 + d * 0.3;
         t.p = new THREE.Vector3((zufall() - 0.5) * 2 * breit, -1.2 + zufall() * (8 + d * 0.14), zE - d);
       }
+      // Im runden Raum hinter der Stirnwand schwebt nichts: Diese Splitter rücken nach hinten
+      if (Math.hypot(t.p.x, t.p.z - RAUM_Z) < 9.2 && t.p.y < 5.2) t.p.z -= 18;
       teile.push(t);
     }
     const mat = splitterMaterial();
@@ -3447,7 +3484,8 @@ stations.forEach(st => {
 // groesser inszeniert, der Zeitstrahl laeuft direkt darauf zu.
 if (aushaengeschild) {
   const ex = aushaengeschild;
-  const st = newStation(ex, 0, HALL.zEnd + 0.19, 0);
+  // Seit es den Durchgang zum zwölften Raum gibt: an der rechten Wand des breiten Endstücks, als letztes Stück davor
+  const st = newStation(ex, HALL.halfWWide - 0.19, (HALL.zFlareB + HALL.zEnd) / 2, -Math.PI / 2);
   const bild = (ex.medien || []).find(m => m.typ === 'bild');
   const links = (ex.medien || []).filter(m => m.typ === 'link');
 
@@ -3511,7 +3549,7 @@ if (aushaengeschild) {
 }
 // Zweiter Ausgang im letzten Raum.
 {
-  const st = newStation({ titel: 'Ausgang' }, HALL.halfWWide - 0.21, HALL.zEnd + 3.6, -Math.PI / 2);
+  const st = newStation({ titel: 'Ausgang' }, 4.35, HALL.zEnd + 0.19, 0);
   addChip(st, 0, 1.75, 1.5, 'Zur Startseite', {
     sub: 'verlässt den Rundgang',
     action: { hud: () => 'Zur Startseite wechseln', run: () => { location.href = 'index.html'; } }
@@ -3537,8 +3575,10 @@ const spiegel = {
   matrix: { value: new THREE.Matrix4() }, tex: { value: null }, staerke: { value: 0 }, texel: { value: new THREE.Vector2(1, 1) }
 };
 if (SPIEGEL) {
+  // 8 Bit mit sRGB statt Halbfloat: Die unscharfen Zwischenstufen (Mipmaps) rechnet so jede Grafik
+  // sauber, auch auf Handys. Mit Halbfloat entstanden dort teils helle oder dunkle Flecken.
   spiegel.rt = new THREE.WebGLRenderTarget(2, 2, {
-    type: THREE.HalfFloatType, samples: 0, generateMipmaps: true,
+    type: THREE.UnsignedByteType, colorSpace: THREE.SRGBColorSpace, samples: 0, generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter
   });
   spiegel.tex.value = spiegel.rt.texture;
@@ -3610,7 +3650,7 @@ function spiegelTeileSammeln() {
     if (!(o.isMesh || o.isLine || o.isPoints) || !o.geometry || spiegelBoeden.includes(o) || o.frustumCulled === false) return;
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     spiegelKugel.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
-    if (spiegelKugel.center.y < -100) return;   // der zwölfte Raum liegt tief unten
+    for (let p = o.parent; p; p = p.parent) if (p.userData.zwoelfterRaum) return;   // Zettel im Raum bewegen sich
     spiegelTeile.push({ o, c: spiegelKugel.center.clone(), r: spiegelKugel.radius });
   });
 }
@@ -3625,14 +3665,10 @@ function spiegelZeichnen() {
   const H2 = spiegelHilfe, cam = spiegel.cam;
   camera.updateMatrixWorld();
   H2.camPos.setFromMatrixPosition(camera.matrixWorld);
-  // Der Boden direkt unter der Kamera
-  let boden = null;
-  for (const b of spiegelBoeden) {
-    b.updateWorldMatrix(true, false);
-    const dy = H2.camPos.y - b.matrixWorld.elements[13];
-    if (dy > 0.01 && dy < 8 && sichtbarKette(b)) { boden = b; break; }
-  }
-  if (!boden) return;
+  // Gang und Raum liegen auf derselben Höhe: Ein Spiegelbild dient beiden Böden
+  const boden = floor;
+  boden.updateWorldMatrix(true, false);
+  if (H2.camPos.y - boden.matrixWorld.elements[13] < 0.01) return;
   H2.bodenPos.setFromMatrixPosition(boden.matrixWorld);
   // Kamera am Boden spiegeln
   cam.position.set(H2.camPos.x, 2 * H2.bodenPos.y - H2.camPos.y, H2.camPos.z);
@@ -3661,13 +3697,14 @@ function spiegelZeichnen() {
   const klein = [];
   if (boden === floor && unlocked) for (const t of spiegelTeile) if (t.o.visible && t.c.distanceTo(H2.camPos) - t.r > 30) klein.push(t.o);
   for (const o of klein) o.visible = false;
-  boden.visible = false;
+  const bodenSichtbar = spiegelBoeden.map(b => b.visible);
+  spiegelBoeden.forEach(b => { b.visible = false; });
   const vorherZiel = renderer.getRenderTarget();
   renderer.setRenderTarget(spiegel.rt);
   renderer.clear();
   renderer.render(scene, cam);
   renderer.setRenderTarget(vorherZiel);
-  boden.visible = true;
+  spiegelBoeden.forEach((b, i) => { b.visible = bodenSichtbar[i]; });
   for (const o of klein) o.visible = true;
 }
 
@@ -3710,7 +3747,8 @@ function halfWAt(z) {
 function inBounds(x, z) {
   const M = 0.45;
   if (z > HALL.zStart - M - 0.15) return false;
-  if (z < HALL.zEnd + M + 0.15) return false;
+  // Durch den Durchgang in der Stirnwand geht es in den zwölften Raum
+  if (z < HALL.zEnd + M + 0.15) return Math.abs(x) <= TOR_B - M && z > HALL.zEnd - 1.2;
   return Math.abs(x) <= halfWAt(z) - M;
 }
 
@@ -3852,7 +3890,7 @@ const params = new URLSearchParams(location.search);
 const LICHT_STAERKE = Math.PI * (parseFloat(params.get('hell')) || 2.4);
 const HEMI_REST = { value: parseFloat(params.get('rest')) || 0.2 };
 if (GEBACKEN) {
-  const tex = ladeTextur('licht/gang2.webp?v=1');
+  const tex = ladeTextur('licht/gang3.webp?v=1');
   tex.channel = 1;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.generateMipmaps = true;
@@ -4049,6 +4087,53 @@ function runAction(obj) {
   obj.userData.action.run();
 }
 
+// Blick mit dem Finger (Handy und Tablet): Das Bild folgt dem Finger wie bei Street View.
+// Der Punkt unter dem Finger bleibt ungefähr unter dem Finger. Nach dem Loslassen läuft
+// die Drehung weich aus, statt abrupt zu stoppen. Gilt im Gang und im zwölften Raum.
+const fingerBlick = (() => {
+  const f = { unten: false, aktiv: false, yaw: 0, pitch: 0, zYaw: 0, zPitch: 0, vYaw: 0, vPitch: 0, zeit: 0 };
+  const GRENZE = 1.2;
+  const pxWinkel = () => THREE.MathUtils.degToRad(camera.fov) / Math.max(1, innerHeight);
+  function start() {
+    const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+    f.yaw = f.zYaw = eu.y; f.pitch = f.zPitch = eu.x;
+    f.vYaw = f.vPitch = 0; f.unten = true; f.aktiv = true; f.zeit = performance.now();
+  }
+  function bewegen(dx, dy) {
+    if (!f.unten) start();
+    const k = pxWinkel(), jetzt = performance.now(), dt = Math.max(0.008, (jetzt - f.zeit) / 1000);
+    f.zeit = jetzt;
+    const dY = dx * k, dP = dy * k;
+    f.zYaw += dY;
+    f.zPitch = THREE.MathUtils.clamp(f.zPitch + dP, -GRENZE, GRENZE);
+    // Geschwindigkeit für das Auslaufen, geglättet über die letzten Bewegungen
+    f.vYaw = THREE.MathUtils.lerp(f.vYaw, dY / dt, 0.4);
+    f.vPitch = THREE.MathUtils.lerp(f.vPitch, dP / dt, 0.4);
+  }
+  function ende(warTipp) {
+    f.unten = false;
+    // Wer den Finger kurz ruhig hielt, bevor er losließ, will kein Nachlaufen
+    if (warTipp || performance.now() - f.zeit > 90) { f.vYaw = 0; f.vPitch = 0; }
+    f.vYaw = THREE.MathUtils.clamp(f.vYaw, -4, 4); f.vPitch = THREE.MathUtils.clamp(f.vPitch, -2.5, 2.5);
+  }
+  function stopp() { f.aktiv = false; f.unten = false; f.vYaw = f.vPitch = 0; }
+  function tick(dt) {
+    if (!f.aktiv || !(dt > 0)) return;
+    if (holFlug || kinoFilm) { stopp(); return; }
+    if (!f.unten) {
+      f.zYaw += f.vYaw * dt;
+      f.zPitch = THREE.MathUtils.clamp(f.zPitch + f.vPitch * dt, -GRENZE, GRENZE);
+      const abkling = Math.exp(-dt / 0.33);
+      f.vYaw *= abkling; f.vPitch *= abkling;
+    }
+    f.yaw = THREE.MathUtils.damp(f.yaw, f.zYaw, 20, dt);
+    f.pitch = THREE.MathUtils.damp(f.pitch, f.zPitch, 20, dt);
+    camera.quaternion.setFromEuler(new THREE.Euler(f.pitch, f.yaw, 0, 'YXZ'));
+    if (!f.unten && Math.abs(f.vYaw) + Math.abs(f.vPitch) < 0.01 && Math.abs(f.zYaw - f.yaw) + Math.abs(f.zPitch - f.pitch) < 0.0005) f.aktiv = false;
+  }
+  return { start, bewegen, ende, stopp, tick, aktiv: () => f.aktiv };
+})();
+
 // Fallback: Blick per Maus-Ziehen, falls Pointer-Lock scheitert
 let dragging = false, lastX = 0, lastY = 0, dragDist = 0;
 let lastPtrX = window.innerWidth / 2, lastPtrY = window.innerHeight / 2;
@@ -4059,6 +4144,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   dragging = true; dragDist = 0; lastX = e.clientX; lastY = e.clientY;
   const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
   yaw = eu.y; pitch = eu.x;
+  if (e.pointerType === 'touch') fingerBlick.start();
 });
 addEventListener('pointerup', e => {
   // Klick ohne Ziehen zaehlt im No-Lock-Modus als Aktivierung
@@ -4072,13 +4158,20 @@ addEventListener('pointerup', e => {
     if (hit && hit.distance < 9.5 && hit.object.userData.action) runAction(hit.object);
     else if (window.__handy) bodenTippen(raycaster.ray);
   }
+  if (dragging && e.pointerType === 'touch') fingerBlick.ende(dragDist < 16);
   dragging = false;
 });
 addEventListener('pointermove', e => {
   lastPtrX = e.clientX; lastPtrY = e.clientY;
   if (!dragging || controls.isLocked) return;
   dragDist += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
-  const empf = e.pointerType === 'touch' ? 0.0021 : 0.0031;
+  if (e.pointerType === 'touch') {
+    // Erst ab ein paar Pixeln drehen, damit ein Tipp nicht wackelt
+    if (dragDist > 6) fingerBlick.bewegen(e.clientX - lastX, e.clientY - lastY);
+    lastX = e.clientX; lastY = e.clientY;
+    return;
+  }
+  const empf = 0.0031;
   yaw -= (e.clientX - lastX) * empf;
   pitch -= (e.clientY - lastY) * empf;
   pitch = THREE.MathUtils.clamp(pitch, -1.45, 1.45);
@@ -4415,8 +4508,8 @@ if (TEXTSTART) {
   let tippRing = null;
 
   // ------------------------------------------------------------- Die Tür zum Raum
-  // Am Ende des Gangs, links neben dem Future City Walk, sitzt eine Tür aus Splittern.
-  // Dahinter liegt das Ungebaute: der Raum, in dem das zwölfte Stück entsteht.
+  // Links neben dem Durchgang in der Stirnwand hängt eine Tafel aus Splittern. Sie sagt, was im Raum
+  // dahinter geschieht, und zeigt nach dem Besuch das Stück, das dort entstanden ist.
   const RX = -4.85, RW = 1.7, RH = 2.75, RY = RH / 2 + 0.02;
   const rahmenSt = (() => {
     const g = new THREE.Group();
@@ -4472,7 +4565,7 @@ if (TEXTSTART) {
     const hw = Math.min(2.2, aspect * 0.78);
     const kopf = new THREE.Mesh(new THREE.PlaneGeometry(hw, hw / aspect), mat);
     kopf.position.set(0, RH + 0.5, 0.01);
-    rahmenSt.group.add(kopf);
+    // Die Leuchtschrift „Der Raum“ steht jetzt über dem Durchgang, nicht mehr über dieser Tafel
   }
 
   // Ist der Dienst da? Sonst bleibt die Tür weg.
@@ -4518,9 +4611,9 @@ if (TEXTSTART) {
     if (!h || losOffen) return;
     // Am Handy zwei Zeilen: der Satz, darunter was zu tun ist
     if (window.__handy) {
-      h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir\nTür antippen';
+      h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir\nEinfach hineingehen';
       h.style.whiteSpace = 'pre-line'; h.style.width = '84vw'; h.style.boxSizing = 'border-box'; h.style.textAlign = 'center'; h.style.lineHeight = '1.7';
-    } else h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir · Tür anklicken oder F';
+    } else h.textContent = 'Das zwölfte Stück entsteht live, zusammen mit dir · einfach hineingehen';
     h.style.opacity = 1;
     setTimeout(() => { h.style.opacity = 0; }, 6500);
   };
@@ -4621,8 +4714,9 @@ if (TEXTSTART) {
   // Auf der Rückseite steht die Umkehrung. Ein Klick auf eine Tafel sucht im Netz, ob es das schon gibt.
   // Danach kann man mit dem Raum weiterreden.
   let raumDrinnen = false, raumWechsel = false, raumVerlassenUm = -9;
-  const RO = new THREE.Vector3(0, -200, 0);
-  const raumGruppe = new THREE.Group(); raumGruppe.position.copy(RO); raumGruppe.visible = false;
+  // Der Raum steht hinter dem Durchgang in der Stirnwand, auf Höhe des Gangs
+  const RO = new THREE.Vector3(0, 0, RAUM_Z);
+  const raumGruppe = new THREE.Group(); raumGruppe.position.copy(RO); raumGruppe.visible = false; raumGruppe.userData.zwoelfterRaum = true;
   scene.add(raumGruppe);
   const W_ = (x, y, z) => new THREE.Vector3(x, y, z).add(RO);         // Raumkoordinaten in Weltkoordinaten
   const R_WAND = 8, R_GEHEN = 6.6, R_MITTE = 1.2, H_RAUM = 4.4, R_TAFEL = 7.55;
@@ -4692,8 +4786,19 @@ if (TEXTSTART) {
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, h - 10, w, 10);
     }, 1024, 512);
     wandTex.wrapS = THREE.RepeatWrapping; wandTex.repeat.set(6, 1);
-    const wand = new THREE.Mesh(new THREE.CylinderGeometry(R_WAND, R_WAND, H_RAUM, 96, 1, true), new THREE.MeshBasicMaterial({ map: wandTex, side: THREE.BackSide, fog: false }));
+    // Die Wand lässt den Durchgang zum Gang frei (in Richtung +z), darüber schließt ein Stück Wand
+    const luecke = Math.asin(TOR_B / R_WAND);
+    const wandMat = new THREE.MeshBasicMaterial({ map: wandTex, side: THREE.BackSide, fog: false });
+    const wand = new THREE.Mesh(new THREE.CylinderGeometry(R_WAND, R_WAND, H_RAUM, 96, 1, true, luecke, Math.PI * 2 - 2 * luecke), wandMat);
     wand.position.y = H_RAUM / 2; raumGruppe.add(wand);
+    const ueber = new THREE.Mesh(new THREE.CylinderGeometry(R_WAND, R_WAND, H_RAUM - TOR_H, 8, 1, true, -luecke, 2 * luecke), wandMat);
+    ueber.position.y = TOR_H + (H_RAUM - TOR_H) / 2; raumGruppe.add(ueber);
+    // Außenhaut für den Flug nach draußen; von innen unsichtbar
+    const haut = new THREE.MeshBasicMaterial({ color: 0x1a1611, fog: false });
+    const huelle = new THREE.Mesh(new THREE.CylinderGeometry(R_WAND + 0.3, R_WAND + 0.3, H_RAUM + 0.4, 64, 1, true, luecke + 0.02, Math.PI * 2 - 2 * luecke - 0.04), haut);
+    huelle.position.y = (H_RAUM + 0.4) / 2 - 0.2; raumGruppe.add(huelle);
+    const dach = new THREE.Mesh(new THREE.CircleGeometry(R_WAND + 0.3, 64), haut);
+    dach.rotation.x = -Math.PI / 2; dach.position.y = H_RAUM + 0.2; raumGruppe.add(dach);
 
     const bodenTex = canvasTexture((ctx, w, h) => {
       const cx = w / 2, cy = h / 2, pxm = (w / 2) / R_WAND;
@@ -4734,7 +4839,7 @@ if (TEXTSTART) {
     } else {
       boden = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 96), new THREE.MeshBasicMaterial({ map: bodenTex, fog: false }));
     }
-    boden.rotation.x = -Math.PI / 2; raumGruppe.add(boden);
+    boden.rotation.x = -Math.PI / 2; boden.position.y = 0.004; raumGruppe.add(boden);
     if (bodenLade) spiegelMaterial(boden);
 
     const deckeTex = canvasTexture((ctx, w, h) => {
@@ -4743,7 +4848,7 @@ if (TEXTSTART) {
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     }, 512, 512);
     const decke = new THREE.Mesh(new THREE.CircleGeometry(R_WAND, 64), new THREE.MeshBasicMaterial({ map: deckeTex, fog: false }));
-    decke.rotation.x = Math.PI / 2; decke.position.y = H_RAUM; raumGruppe.add(decke);
+    decke.rotation.x = Math.PI / 2; decke.position.y = H_RAUM - 0.02; raumGruppe.add(decke);
   }
   const podest = new THREE.Mesh(new THREE.CylinderGeometry(R_MITTE, R_MITTE + 0.05, 0.07, 64), new THREE.MeshBasicMaterial({ color: 0x2c241b, fog: false }));
   podest.position.y = 0.035; raumGruppe.add(podest);
@@ -4764,7 +4869,8 @@ if (TEXTSTART) {
     ctx.fillText('ZURÜCK IN DIE', w / 2, 30); ctx.fillText('WERKSTATT', w / 2, 66);
   }, 300, 640);
   const ausgang = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4 * 640 / 300), new THREE.MeshBasicMaterial({ map: ausgangTex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
-  ausgang.position.set(0, 1.4 * 640 / 300 / 2 + 0.02, R_WAND - 0.06); ausgang.rotation.y = Math.PI; raumGruppe.add(ausgang);
+  ausgang.position.set(0, 1.4 * 640 / 300 / 2 + 0.02, R_WAND - 0.06); ausgang.rotation.y = Math.PI;
+  // Nicht mehr im Raum: Dort ist jetzt der offene Durchgang zum Gang. Hinaus geht man einfach zu Fuß.
   // Die Zettel kreisen in einer eigenen Gruppe, die sich langsam dreht
   const wirbel = new THREE.Group(); raumGruppe.add(wirbel);
   const blende = document.createElement('div');
@@ -4923,7 +5029,7 @@ if (TEXTSTART) {
       D.input.value = ''; D.input.placeholder = o.eingabe.platz || '';
       D.knopf.textContent = o.eingabe.knopf || 'Los';
       D.fn = o.eingabe.fn;
-      if (!window.__handy && o.eingabe.fokus !== false) setTimeout(() => D.input.focus(), 80);
+      if (!window.__handy && o.eingabe.fokus !== false && !reinOhneFokus) setTimeout(() => D.input.focus(), 80);
     } else { D.form.style.display = 'none'; D.fn = null; }
     D.links.replaceChildren(...(o.links || []).map(l => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'rd-link'; b.textContent = l.text;
@@ -5232,70 +5338,82 @@ if (TEXTSTART) {
   const kameraSetzen = (p, b) => { camera.position.copy(p); camera.quaternion.copy(blickAuf(p, b)); };
   // Im Raum ist die Maus frei, damit man klicken und schreiben kann
   controls.addEventListener('unlock', () => { if (raumDrinnen || raumWechsel) { paused = false; resume.style.display = 'none'; } });
-  function raumBetreten() {
-    if (!HOLEN || !raumWach || raumDrinnen || raumWechsel || !unlocked) return;
-    raumWechsel = true;
-    pulsRahmen(1.2);
-    const p = new THREE.Vector3(RX, EYE, HALL.zEnd + 0.7);
-    const dauer = 0.9 + Math.min(1.4, camera.position.distanceTo(p) / 14);
-    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, new THREE.Vector3(RX, EYE - 0.1, HALL.zEnd - 2)), t: 0, dauer };
-    vel.set(0, 0, 0);
-    for (const k in keys) keys[k] = false;
+  // Hinein und hinaus geht man zu Fuß durch den Durchgang in der Stirnwand. Wer über die Schwelle geht,
+  // ist drin, und der Raum beginnt. Wer hinausgeht, ist wieder im Gang. Kein Flug, keine Blende.
+  const PASS = TOR_B - 0.45;          // halbe Breite, in der man durch den Durchgang gehen kann
+  let reinOhneFokus = false;          // wer mit den Tasten hereinläuft, tippt sonst Buchstaben ins Feld
+  function raumBetretenGehend() {
+    if (raumDrinnen || raumWechsel || !HOLEN) return;
+    raumDrinnen = true; window.__raumDrinnen = true;
+    try { if (controls.isLocked) controls.unlock(); } catch (e) {}
+    paused = false; resume.style.display = 'none';
+    document.getElementById('aim').style.display = 'none';
+    document.getElementById('hint').style.opacity = 0;
     actionEl.style.opacity = 0; lastHud = '';
-    setTimeout(() => { blende.style.opacity = 1; }, Math.max(0, dauer * 1000 - 450));
+    fragKnopf.style.display = 'none';
+    leitungSetzen(-1);
+    leiste.style.display = 'block';
+    kernWolke();
+    pulsRahmen(1.2);
+    reinOhneFokus = !window.__handy && Object.keys(keys).some(k => keys[k]);
     setTimeout(() => {
-      raumDrinnen = true; window.__raumDrinnen = true;
-      try { if (controls.isLocked) controls.unlock(); } catch (e) {}
-      holFlug = null;
-      raumGruppe.visible = true;
-      const mitte = W_(0, 1.55, 0), ziel = W_(START.x, START.y, START.z);
-      kameraSetzen(W_(START.x, START.y + 0.35, START.z + 1.2), mitte);
-      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: ziel, zielQ: blickAuf(ziel, mitte), t: 0, dauer: 1.5, hoehe: ziel.y };
-      document.getElementById('aim').style.display = 'none';
-      document.getElementById('hint').style.opacity = 0;
-      fragKnopf.style.display = 'none';
-      leitungSetzen(-1);
-      leiste.style.display = 'block';
-      kernWolke();
-      blende.style.opacity = 0;
-      raumWechsel = false;
-      setTimeout(() => {
-        if (!raumDrinnen) return;
-        if (rs.phase === 'frage' || rs.phase === 'fehler' || !rs.karten.length) zeigeFrage();
-        else if (rs.phase === 'umgedreht') zeigeUmgedreht();
-        else if (rs.phase === 'bereit') { rs.phase = 'sammeln'; sammelnPruefen(); }
-        else dlg.style.display = 'block';
-      }, 700);
-    }, dauer * 1000 + 120);
+      if (!raumDrinnen) return;
+      if (rs.phase === 'frage' || rs.phase === 'fehler' || !rs.karten.length) zeigeFrage();
+      else if (rs.phase === 'umgedreht') zeigeUmgedreht();
+      else if (rs.phase === 'bereit') { rs.phase = 'sammeln'; sammelnPruefen(); }
+      else dlg.style.display = 'block';
+      reinOhneFokus = false;
+    }, 450);
   }
-  function raumVerlassen() {
-    if (!raumDrinnen || raumWechsel) return;
-    raumWechsel = true;
+  function raumVerlassenGehend() {
+    if (!raumDrinnen) return;
+    raumDrinnen = false; window.__raumDrinnen = false;
+    raumVerlassenUm = rz;
     dlg.style.display = 'none'; leiste.style.display = 'none';
     D.input.blur();
     document.body.style.cursor = '';
-    // Am Rechner gleich wieder die Maus fangen: Das geht nur direkt im Klick
+    rs.gang = null;
+    holSp = []; holMesh.count = 0; holMesh.visible = false;
+    document.getElementById('aim').style.display = 'block';
+    if (window.__handy) fragKnopf.style.display = 'block';
+    // Am Rechner die Maus wieder fangen. Klappt das ohne Klick nicht, geht der Blick mit Ziehen weiter.
     if (!noLockMode && !window.__handy) { try { controls.lock(); } catch (e) {} }
-    blende.style.opacity = 1;
-    setTimeout(() => {
-      raumDrinnen = false; window.__raumDrinnen = false;
-      raumVerlassenUm = rz;
-      raumGruppe.visible = false;
-      holFlug = null; rs.gang = null;
-      holSp = []; holMesh.count = 0; holMesh.visible = false;
-      kameraSetzen(new THREE.Vector3(RX + 0.6, EYE, HALL.zEnd + 3.4), new THREE.Vector3(RX + 0.3, EYE - 0.05, HALL.zEnd));
-      document.getElementById('aim').style.display = 'block';
-      if (window.__handy) fragKnopf.style.display = 'block';
-      blende.style.opacity = 0;
-      raumWechsel = false;
-    }, 600);
+  }
+  // Mit Klick auf die Tafel neben dem Durchgang, mit F oder dem Knopf am Handy: hineingehen lassen
+  function raumBetreten() {
+    if (!HOLEN || raumDrinnen || raumWechsel || !unlocked) return;
+    vel.set(0, 0, 0);
+    for (const k in keys) keys[k] = false;
+    actionEl.style.opacity = 0; lastHud = '';
+    const vor = new THREE.Vector3(THREE.MathUtils.clamp(camera.position.x, -PASS, PASS) * 0.5, EYE, HALL.zEnd + 2.2);
+    const drin = W_(START.x, START.y, START.z), mitte = W_(0, 1.55, 0);
+    const hinein = () => {
+      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: drin, zielQ: blickAuf(drin, mitte), t: 0, dauer: 1.6, rein: true };
+    };
+    if (camera.position.z < HALL.zEnd + 2.4 && Math.abs(camera.position.x) < TOR_B + 1.5) hinein();
+    else {
+      const dauer = 0.9 + Math.min(1.6, camera.position.distanceTo(vor) / 14);
+      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: vor, zielQ: blickAuf(vor, new THREE.Vector3(vor.x, EYE - 0.1, HALL.zEnd - 4)), t: 0, dauer, danach: hinein };
+    }
+  }
+  // Mit Esc oder „Zurück in die Werkstatt“: hinausgehen lassen
+  function raumVerlassen() {
+    if (!raumDrinnen || raumWechsel) return;
+    const draussen = new THREE.Vector3(THREE.MathUtils.clamp(camera.position.x, -PASS, PASS) * 0.4, EYE, HALL.zEnd + (gs.stueck ? 1.2 : 2.6));
+    raumVerlassenGehend();
+    // Ist ein Stück entstanden, dreht man sich draußen zur Tafel neben dem Durchgang: Dort hängt es jetzt
+    const zurTafel = () => {
+      const p = new THREE.Vector3(RX + 1.7, EYE, HALL.zEnd + 2.9);
+      holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: p, zielQ: blickAuf(p, new THREE.Vector3(RX, RY + 0.1, HALL.zEnd + 0.19)), t: 0, dauer: 1.2 };
+    };
+    holFlug = { vonP: camera.position.clone(), vonQ: camera.quaternion.clone(), zielP: draussen, zielQ: blickAuf(draussen, new THREE.Vector3(draussen.x, EYE - 0.05, HALL.zEnd + 9)), t: 0, dauer: gs.stueck ? 1.1 : 1.5, danach: gs.stueck ? zurTafel : null };
   }
   addEventListener('keydown', e => { if (raumDrinnen && e.key === 'Escape') raumVerlassen(); });
 
   // ------------------------------------------------------------- Zeigen, Ziehen, Tippen im Raum
   const rp = { unten: false, x: 0, y: 0, weg: 0, touch: false };
   const raumZiele = () => {
-    const z = [ausgang];
+    const z = [];
     for (const k of rs.umkehr) { if (k.klickbar) z.push(k.hMesh, k.vMesh); if (k.keimMesh && k.keimFertig && k.keim && k.keim.url) z.push(k.keimMesh); }
     return z;
   };
@@ -5303,6 +5421,7 @@ if (TEXTSTART) {
   renderer.domElement.addEventListener('pointerdown', e => {
     if (!raumDrinnen || raumWechsel || e.button !== 0) return;
     rp.unten = true; rp.x = e.clientX; rp.y = e.clientY; rp.weg = 0; rp.touch = e.pointerType === 'touch';
+    if (rp.touch) fingerBlick.start();
   });
   addEventListener('pointermove', e => {
     if (!raumDrinnen) return;
@@ -5310,7 +5429,8 @@ if (TEXTSTART) {
       const dx = e.clientX - rp.x, dy = e.clientY - rp.y;
       rp.weg += Math.abs(dx) + Math.abs(dy); rp.x = e.clientX; rp.y = e.clientY;
       if (rp.weg < 4) return;
-      const empf = rp.touch ? 0.0024 : 0.0034;
+      if (rp.touch) { fingerBlick.bewegen(dx, dy); holFlug = null; return; }
+      const empf = 0.0034;
       const eu = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
       eu.y -= dx * empf; eu.x = THREE.MathUtils.clamp(eu.x - dy * empf, -1.2, 1.2); eu.z = 0;
       camera.quaternion.setFromEuler(eu);
@@ -5324,6 +5444,7 @@ if (TEXTSTART) {
   addEventListener('pointerup', e => {
     if (!raumDrinnen || !rp.unten) return;
     rp.unten = false;
+    if (rp.touch) fingerBlick.ende(rp.weg <= 16);
     if (rp.weg > (rp.touch ? 16 : 6) || raumWechsel) return;
     const r = strahl(e.clientX, e.clientY);
     const hit = r.intersectObjects(raumZiele(), false)[0];
@@ -5339,6 +5460,8 @@ if (TEXTSTART) {
     const t = (RO.y - r.ray.origin.y) / r.ray.direction.y;
     const ziel = r.ray.origin.clone().addScaledVector(r.ray.direction, t).sub(RO);
     ziel.y = 0;
+    // Getippt in den Durchgang oder auf den Boden des Gangs dahinter: hinausgehen
+    if (ziel.z > R_GEHEN - 0.6 && Math.abs(ziel.x) < TOR_B && ziel.z + RO.z > HALL.zEnd - 1.2) { raumVerlassen(); return; }
     if (ziel.length() > R_GEHEN) ziel.setLength(R_GEHEN);
     const von = camera.position.clone().sub(RO); von.y = 0;
     const weite = ziel.distanceTo(von);
@@ -5350,6 +5473,8 @@ if (TEXTSTART) {
   // ------------------------------------------------------------- Jeder Moment im Raum
   const _w = new THREE.Vector3(), _fw = new THREE.Vector3(), _rt = new THREE.Vector3();
   const raumTick = dt => {
+    // Sichtbar, sobald man im Rundgang dem Ende nahe kommt, und beim Flug nach draußen
+    raumGruppe.visible = (unlocked && camera.position.z < HALL.zEnd + 48) || raumDrinnen || aussenAktiv;
     if (!raumGruppe.visible) return;
     // Gehen mit Tasten, am Boden bleiben, im Kreis bleiben
     if (raumDrinnen && !raumWechsel && !holFlug) {
@@ -5370,7 +5495,11 @@ if (TEXTSTART) {
         if (s >= 1) rs.gang = null;
       }
       _w.set(camera.position.x - RO.x, 0, camera.position.z - RO.z);
-      if (_w.length() > R_GEHEN) { _w.setLength(R_GEHEN); camera.position.x = RO.x + _w.x; camera.position.z = RO.z + _w.z; }
+      // Erlaubt sind der Kreis und der Weg zum Durchgang; dort geht es hinaus in den Gang
+      if (_w.length() > R_GEHEN) {
+        if (_w.z > 0 && Math.abs(_w.x) < PASS + 0.8) camera.position.x = RO.x + THREE.MathUtils.clamp(_w.x, -PASS, PASS);
+        else { _w.setLength(R_GEHEN); camera.position.x = RO.x + _w.x; camera.position.z = RO.z + _w.z; }
+      }
       camera.position.y = RO.y + EYE;
       if (rs.phase === 'bereit' && _w.length() < R_MITTE) ordnen();
     }
@@ -5440,7 +5569,7 @@ if (TEXTSTART) {
       const s = easeInOut(Math.min(1, holFlug.t / holFlug.dauer));
       camera.position.lerpVectors(holFlug.vonP, holFlug.zielP, s); camera.position.y = holFlug.hoehe ?? EYE;
       camera.quaternion.slerpQuaternions(holFlug.vonQ, holFlug.zielQ, s);
-      if (s >= 1) holFlug = null;
+      if (s >= 1) { const danach = holFlug.danach; holFlug = null; if (danach) danach(); }
     }
     if (window.__tippZiel) {
       if (!tippRing) {
@@ -5461,13 +5590,16 @@ if (TEXTSTART) {
     for (let i = plan.length - 1; i >= 0; i--) if (rz >= plan[i].t) { const p = plan.splice(i, 1)[0]; p.fn(); }
 
     // Der Rahmen ist nur da, wenn der Dienst da ist. Solange es baut, atmet er.
-    rahmenK += ((unlocked && raumWach ? 1 : 0) - rahmenK) * Math.min(1, dt * 1.5);
+    rahmenK += ((unlocked ? 1 : 0) - rahmenK) * Math.min(1, dt * 1.5);
     rahmenTick(dt);
     raumTick(dt);
     leisteTick();
-    // Wer im Gang auf die Tür zugeht, tritt ein
-    if (!raumDrinnen && !raumWechsel && raumWach && unlocked && !paused && !holFlug && !aussenAktiv && !kinoFilm && rz - raumVerlassenUm > 3
-      && Math.abs(camera.position.x - RX) < RW / 2 + 0.2 && camera.position.z - HALL.zEnd < 1.35 && camera.position.y > -10) raumBetreten();
+    // Die Schwelle: Wer hinter die Stirnwand geht, ist im Raum; wer davor tritt, wieder im Gang
+    if (HOLEN && unlocked && !aussenAktiv && !kinoFilm) {
+      const imRaum = camera.position.z < HALL.zEnd - 0.05;
+      if (!raumDrinnen && imRaum && (!holFlug || holFlug.rein)) raumBetretenGehend();
+      else if (raumDrinnen && !imRaum && camera.position.z > HALL.zEnd + 0.25 && !holFlug) raumVerlassenGehend();
+    }
 
     // Stücke an der Wand leuchten auf, wenn sie gehen oder ankommen
     for (const st of stations) {
@@ -5785,7 +5917,7 @@ renderer.info.autoReset = false;
 const STUFEN = [
   { pr: 1.5, aa: 4, bloom: true, spiegel: 0.5, jedes: 1 },
   { pr: 1.25, aa: 4, bloom: true, spiegel: 0.4, jedes: 1 },
-  { pr: 1.0, aa: 2, bloom: true, spiegel: 0.33, jedes: 2 },
+  { pr: 1.0, aa: 2, bloom: true, spiegel: 0.33, jedes: 1 },   // jedes zweite Bild ließ die Spiegelung beim Drehen springen
   { pr: 1.0, aa: 2, bloom: true, spiegel: 0 },
   { pr: 1.0, aa: 0, bloom: true, spiegel: 0 },
   { pr: 1.0, aa: 0, bloom: false, spiegel: 0 }
@@ -6089,6 +6221,7 @@ function tick() {
     lineMat.color.setHex(0xb49a62).multiplyScalar(1.0 + 0.05 * Math.sin(t * 1.4));
   }
   klang.tick(Math.min(dtEcht, 0.25));
+  fingerBlick.tick(Math.min(dtEcht, 0.1));
 
   updateMirrors();
 
