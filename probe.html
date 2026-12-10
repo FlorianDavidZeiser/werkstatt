@@ -3660,7 +3660,7 @@ if (BAUM) {
     ctx.fillText('from the Future', 48, 166);
     ctx.font = '400 32px "IBM Plex Sans", sans-serif'; ctx.fillStyle = '#4a4034';
     let y = 262;
-    for (const z of wrapLines(ctx, 'Was du im Raum umdrehst, hängt danach hier.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
+    for (const z of wrapLines(ctx, 'Was du im intelligenten Raum umdrehst, hängt danach hier.', w - 96)) { ctx.fillText(z, 48, y); y += 44; }
   }, 760, 400);
   const schildMat = new THREE.MeshBasicMaterial({ map: schildTex, transparent: true, opacity: 0, toneMapped: false });
   const schild = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.4), schildMat);
